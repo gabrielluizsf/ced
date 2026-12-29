@@ -1,0 +1,2 @@
+{ "id": "sample-zh", "name": "示例扩展", "version": "1.0.0", "description": "打开文件夹", "language": "zh",
+  "permissions": { "ui": ["panel"] }, "modifies": ["删除分支"] }
