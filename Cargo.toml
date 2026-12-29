@@ -1,0 +1,50 @@
+[package]
+name = "ced"
+version = "0.1.0"
+edition = "2021"
+description = "Ced: editor de código com LSP, terminal e temas"
+rust-version = "1.98"
+
+[dependencies]
+# GUI em Rust puro. Sem GTK/VTE/GtkSourceView: x11/wayland/GL são carregados em tempo de execução (dlopen).
+eframe = { version = "0.31", default-features = false, features = ["glow", "x11", "wayland", "default_fonts"] }
+# Realce de sintaxe (regex em Rust puro, sem Oniguruma)
+syntect = { version = "5", default-features = false, features = ["parsing", "regex-fancy"] }
+# Gramáticas extras (as do `bat`): Zig, TypeScript, TSX/JSX, TOML, Dockerfile...
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
+# Arquivos que não são UTF-8: detecção e conversão (as bibliotecas do Firefox)
+encoding_rs = "0.8"
+chardetng = "1"
+# Markdown
+pulldown-cmark = { version = "0.12", default-features = false }
+# Emulador de terminal + PTY (Rust puro)
+alacritty_terminal = "0.24"
+# Ícones SVG (resvg, Rust puro) — arquivos em assets/icons/ embutidos no binário
+egui_extras = { version = "0.31", default-features = false, features = ["svg"] }
+# Observação de arquivos (árvore e recarga de documentos)
+notify = "7"
+# Gerenciamento de arquivos
+rfs_br = "1.2.0"
+serde_json = "1"
+# Extensões em TypeScript: Oxc converte TS -> JS e Boa (motor JS em Rust puro) executa
+boa_engine = "0.22"
+oxc = { version = "0.164", features = ["transformer", "codegen", "semantic", "ast_visit"] }
+# Ícone PNG do atalho (.desktop)
+png = "0.17"
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# imagens abertas em abas e a prévia das tarefas
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "ico", "tga"] }
+# lê o banco do OpenCode (painel Agents); traz o SQLite junto, sem depender do que há no sistema
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled", "limits"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[dev-dependencies]
+# mesma versão que o egui_extras usa para os ícones SVG: o teste rasteriza cada ícone
+resvg = "0.37"
