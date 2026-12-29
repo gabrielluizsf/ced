@@ -380,8 +380,23 @@ impl App {
             });
             if toggle { let d = &mut self.docs[idx]; d.preview = !d.preview; d.focus_editor = !d.preview; }
         }
+        if self.docs[idx].huge.is_some() { self.huge_tab(ui, idx); return; }
         if self.docs[idx].image.is_some() && self.docs[idx].preview { self.image_tab(ui, idx); return; }
         if self.docs[idx].md && self.docs[idx].preview { self.md_view(ui, idx); } else { self.editor_ui(ui); }
+    }
+
+    fn huge_tab(&mut self, ui: &mut egui::Ui, idx: usize) {
+        let keys = self.focus == Focus::Editor && self.modal.is_none() && !self.search.open;
+        let look = crate::big::view::Look { theme: self.theme, hl: &self.hl, size: self.font_size, keys };
+        let d = &mut self.docs[idx];
+        let Some(v) = &mut d.huge else { return };
+        if let Some((l, c)) = d.goto.take() { v.goto(l, c); }
+        let act = v.show(ui, &look);
+        d.cursor = v.cursor();
+        let path = d.path.clone();
+        if act.clicked { self.focus = Focus::Editor; }
+        if let Some(s) = act.status { self.status(s); }
+        if act.edit { let (size, at) = (std::fs::metadata(&path).map_or(0, |m| m.len()), self.docs[idx].cursor); self.ask_big(&path, size, Some(at)); }
     }
 
     fn image_tab(&mut self, ui: &mut egui::Ui, idx: usize) {

@@ -60,6 +60,22 @@ pub fn remove_all(path: &Path) -> io::Result<()> {
 /// Lê um arquivo em qualquer codificação.
 pub fn read_any(path: &Path) -> io::Result<(String, TextEnc)> { fs::read(path).map(encoding::decode) }
 
+/// Abre para ler em pedaços, a partir de `offset`.
+pub fn reader_from(path: &str, offset: u64) -> io::Result<fs::File> {
+    use io::Seek;
+    let mut f = fs::File::open(path)?;
+    f.seek(io::SeekFrom::Start(offset))?;
+    Ok(f)
+}
+
+/// Lê só um trecho: no máximo `len` bytes a partir de `offset` (menos, se o arquivo acabar antes).
+pub fn read_range(path: &str, offset: u64, len: u64) -> io::Result<Vec<u8>> {
+    use io::Read;
+    let mut out = Vec::new();
+    reader_from(path, offset)?.take(len).read_to_end(&mut out)?;
+    Ok(out)
+}
+
 /// Lê um arquivo de texto UTF-8.
 pub fn read_text(path: &Path) -> io::Result<String> { plain().read_file(&s(path)) }
 

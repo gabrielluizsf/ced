@@ -173,6 +173,8 @@ pub struct Doc {
     pub md: bool,
     /// Imagem: desenhada em vez do texto (num SVG, dá para ver o código também).
     pub image: Option<crate::image_view::ImageView>,
+    /// Arquivo enorme, só para leitura: `text` fica vazio.
+    pub huge: Option<crate::big::view::BigView>,
     pub preview: bool,
     pub md_cache: Option<(u64, Vec<Block>)>,
     pub hl_cache: Option<(u64, Vec<(usize, usize, Color32)>)>,
@@ -186,20 +188,32 @@ pub struct Doc {
 }
 
 impl Doc {
+    /// Só para leitura e em pedaços: nada do texto fica no `Doc`.
+    pub fn open_huge(path: &str, ctx: &eframe::egui::Context) -> Result<Doc, String> {
+        let view = crate::big::view::BigView::open(path, ctx)?;
+        let mut d = Doc::with(path, String::new(), TextEnc::UTF8, None);
+        (d.huge, d.md, d.preview) = (Some(view), false, false);
+        Ok(d)
+    }
+
     pub fn open(path: &str) -> Result<Doc, String> {
         let image = crate::image_view::ImageView::open(path);
         // os bytes de uma foto não são texto: a aba lê a imagem por conta própria
         let read = if image.as_ref().is_some_and(|i| i.raster()) { std::fs::metadata(path).map(|_| (String::new(), TextEnc::UTF8)) } else { crate::fsops::read_any(std::path::Path::new(path)) };
         let (text, enc) = read.map_err(|e| crate::i18n::tr_args("Error: {e}", &[("e", &e)]))?;
+        Ok(Doc::with(path, text, enc, image))
+    }
+
+    fn with(path: &str, text: String, enc: TextEnc, image: Option<crate::image_view::ImageView>) -> Doc {
         let md = is_markdown(path);
-        Ok(Doc {
+        Doc {
             path: path.to_string(), uri: lsp::path_to_uri(path), text, enc, notice: None, ro_asked: false, big: Default::default(), version: 1, dirty: false,
             last_edit: None, change_at: None, self_save_until: None, reload_at: None, diags: Vec::new(),
-            server: None, opened: false, md, preview: image.is_some() || (md && is_readme(path)), image, md_cache: None, hl_cache: None, galley_cache: None,
+            server: None, opened: false, md, preview: image.is_some() || (md && is_readme(path)), image, huge: None, md_cache: None, hl_cache: None, galley_cache: None,
             goto: None, cursor: (0, 0), anchor: None,
             use_tabs: crate::lang::detect(path).is_some_and(|l| l.id == crate::lang::LangId::Go),
             focus_editor: true, salt: fnv(path),
-        })
+        }
     }
 
     /// Imagem sem texto (PNG, JPEG…).
@@ -231,8 +245,8 @@ impl Doc {
 
     /// `force`: grava também em arquivo somente leitura.
     pub fn save_with(&mut self, force: bool) -> Result<(), String> {
-        // o texto de uma foto é vazio: gravar apagaria o arquivo
-        if self.is_picture() { self.dirty = false; self.last_edit = None; return Ok(()); }
+        // o texto de uma foto ou de um arquivo enorme é vazio: gravar apagaria o arquivo
+        if self.is_picture() || self.huge.is_some() { self.dirty = false; self.last_edit = None; return Ok(()); }
         let data = match encoding::encode(&self.text, self.enc) {
             Some(d) => d,
             // num binário, trocar a codificação estragaria os outros bytes

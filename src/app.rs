@@ -230,14 +230,13 @@ impl App {
                 // um arquivo que uma extensão sabe mostrar vai para o painel dela
                 if pos.is_none() && self.ext_open_file(path) { return None; }
                 let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-                if size > BIG_FILE && !big_ok && crate::image_file::kind(path).is_none() {
-                    self.modal = Some(Modal::Confirm {
-                        msg: tr_args("\"{name}\" is {mb} MB. Opened in the editor, it may take about {gb} GB of memory.\n\nOpen it anyway?", &[("name", &crate::platform::file_name(path)), ("mb", &(size >> 20)), ("gb", &format!("{:.1}", (size * MEM_PER_BYTE) as f64 / (1u64 << 30) as f64))]),
-                        ok: tr("Open").into(), danger: true, action: ConfirmAction::OpenBig(path.to_string(), pos),
-                    });
+                let huge = size > BIG_FILE && !big_ok && crate::image_file::kind(path).is_none();
+                let opened = huge.then(|| Doc::open_huge(path, &self.ctx).ok()).flatten();
+                if huge && opened.is_none() {
+                    self.ask_big(path, size, pos);
                     return None;
                 }
-                match Doc::open(path) {
+                match opened.map_or_else(|| Doc::open(path), Ok) {
                     Ok(d) => {
                         let enc = d.enc;
                         self.ext.front = None;
@@ -259,6 +258,14 @@ impl App {
             d.goto = pos;
         }
         Some(i)
+    }
+
+    /// Editar um arquivo grande carrega tudo: avisa quanto de memória isso gasta.
+    pub fn ask_big(&mut self, path: &str, size: u64, pos: Option<(usize, usize)>) {
+        self.modal = Some(Modal::Confirm {
+            msg: tr_args("\"{name}\" is {mb} MB. Opened in the editor, it may take about {gb} GB of memory.\n\nOpen it anyway?", &[("name", &crate::platform::file_name(path)), ("mb", &(size >> 20)), ("gb", &format!("{:.1}", (size * MEM_PER_BYTE) as f64 / (1u64 << 30) as f64))]),
+            ok: tr("Open").into(), danger: true, action: ConfirmAction::OpenBig(path.to_string(), pos),
+        });
     }
 
     /// Abre e posiciona o cursor em (linha, coluna em caracteres), base 0.
@@ -396,6 +403,7 @@ impl App {
     pub fn lsp_attach(&mut self, i: usize) {
         let Some(root) = self.root.clone() else { return };
         let Some(d) = self.docs.get(i) else { return };
+        if d.huge.is_some() { return; }
         let Some(l) = lang::detect(&d.path) else { return };
         // fonte de classe Java tirado de um .jar: só leitura, sem servidor
         if Path::new(&d.path).starts_with(crate::lsp_state::virtual_dir()) { return; }
@@ -928,6 +936,7 @@ impl App {
     }
 
     fn reload_doc(&mut self, i: usize) {
+        if let Some(v) = &mut self.docs[i].huge { v.reload(&self.ctx); return; }
         if self.docs[i].is_picture() { if let Some(v) = &mut self.docs[i].image { v.reload(); } return; }
         let path = self.docs[i].path.clone();
         let Ok((txt, enc)) = crate::fsops::read_any(Path::new(&path)) else { return };
@@ -961,7 +970,7 @@ impl App {
             ConfirmAction::QuitWithJobs => { self.allow_close = true; self.ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             ConfirmAction::InstallLsp(l) => self.install_lsp(l),
             ConfirmAction::SaveReadonly(path) => { if let Some(i) = self.find_doc(&path) { if self.save_doc_with(i, false, true).is_some() { self.status(tr("Saved")); } } }
-            ConfirmAction::OpenBig(path, pos) => { self.open_doc_at(&path, pos, true); }
+            ConfirmAction::OpenBig(path, pos) => { if let Some(i) = self.find_doc(&path) { self.close_doc(i, true); } self.open_doc_at(&path, pos, true); }
         }
     }
 }

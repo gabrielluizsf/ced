@@ -131,7 +131,7 @@ Claude writes it, checks it and hands it to Ced, which shows the permissions for
 ## Files and highlighting
 
 - **Highlighting for every supported language**, with dedicated grammars for Zig, TypeScript and TSX/JSX, plus TOML, Dockerfile and others (the `bat` set, through `two-face`).
-- **Large files are colored too.** Above 128 KB, highlighting runs in the background and each edit only redoes the part that changed. Above 8 MB, Ced tells you how much memory the file may take and asks before opening it.
+- **Large files are colored too.** Above 128 KB, highlighting runs in the background and each edit only redoes the part that changed. Above 8 MB, files open **read only and at once, even with many GB**: Ced reads and colors just what is on the screen, with selection, copy and go to line. Up to 32 MB there is an *Edit* button, which tells you how much memory editing takes. UTF-16 files above 8 MB are the exception: Ced asks before loading them whole.
 - **Any encoding opens:** UTF-8, UTF-16, Windows-1252, Shift_JIS and others are detected, and saving keeps the same one. If you type a character that does not exist in it, the file moves to UTF-8 and Ced tells you. Binaries open byte by byte; opening and saving without editing never changes a byte.
 - **Saving is atomic:** an interrupted save never corrupts the file. Symbolic links are followed and permissions are preserved. For a read-only file, Ced asks whether to write anyway.
 - **Language servers:** when one is missing, Ced offers to install it for your user, on Linux (`~/.local`) and Windows (`%LOCALAPPDATA%\ced`), without sudo or administrator rights.
