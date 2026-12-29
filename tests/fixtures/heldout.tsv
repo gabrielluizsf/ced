@@ -1,0 +1,29 @@
+# Lista reservada: escrita ANTES do glossário; só mede, nunca serve para ajustar. origem|destino|texto|esperado
+zh|pt|重命名分支|Renomear branch
+zh|pt|确定要丢弃所有更改吗？|Tem certeza de que quer descartar todas as alterações?
+zh|pt|没有找到结果|Nenhum resultado encontrado
+zh|pt|启动容器失败|Falha ao iniciar contêiner
+zh|pt|{0} 个提交待推送|{0} commits para enviar
+zh|pt|复制文件路径|Copiar caminho do arquivo
+zh|pt|正在安装依赖…|Instalando dependências…
+zh|pt|当前分支没有上游分支|O branch atual não tem branch upstream
+zh|en|保存所有文件|Save all files
+zh|en|无法连接到服务器|Could not connect to the server
+zh|en|暂无数据|No data
+zh|en|最近打开的项目|Recently opened projects
+es|pt|Archivo no encontrado|Arquivo não encontrado
+es|pt|Guardar cambios antes de cerrar|Salvar alterações antes de fechar
+es|pt|No se pudo abrir la carpeta|Não foi possível abrir a pasta
+es|pt|Reiniciar el servidor|Reiniciar o servidor
+es|pt|{0} errores y {1} avisos|{0} erros e {1} avisos
+es|en|Crear nueva rama|Create new branch
+es|en|Ejecutar pruebas|Run tests
+es|en|Configuración guardada|Settings saved
+en|pt|Unable to delete the folder|Não foi possível excluir a pasta
+en|pt|Show hidden files|Mostrar arquivos ocultos
+en|pt|The connection was lost|A conexão foi perdida
+en|pt|Update available|Atualização disponível
+en|pt|Stop all containers|Parar todos os contêineres
+en|pt|Enter a commit message|Digite uma mensagem de commit
+en|pt|Downloading extension…|Baixando extensão…
+en|pt|Branch already exists|O branch já existe

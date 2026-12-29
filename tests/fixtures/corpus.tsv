@@ -1,0 +1,71 @@
+# origem|destino|texto|esperado   (esperado "-" = manter o original)
+zh|pt|打开文件夹|Abrir pasta
+zh|pt|删除文件|Excluir arquivo
+zh|pt|保存|Salvar
+zh|pt|取消|Cancelar
+zh|pt|新建分支|Criar branch
+zh|pt|未保存的更改|Alterações não salvas
+zh|pt|{0} 个文件|{0} arquivos
+zh|pt|已提交 {0} 个文件|{0} arquivos commitados
+zh|pt|删除 {0} 吗？|Excluir {0}?
+zh|pt|打开 {0}|Abrir {0}
+zh|pt|确定要删除分支吗？|Tem certeza de que quer excluir branch?
+zh|pt|保存失败|Falha ao salvar
+zh|pt|文件已保存|Arquivo salvo
+zh|pt|正在加载…|Carregando…
+zh|pt|提交历史|Histórico de commits
+zh|pt|提交信息|Mensagem de commit
+zh|pt|没有更改|Sem alterações
+zh|pt|文件未找到|Arquivo não encontrado
+zh|pt|当前分支|Branch atual
+zh|pt|远程分支|Branch remoto
+zh|pt|全部保存|Salvar tudo
+zh|pt|设置|Configurações
+zh|pt|無法打開文件|Não foi possível abrir arquivo
+zh|pt|魑魅魍魉的文件|-
+zh|pt|请稍候，系统正在进行量子纠缠校准|-
+zh|en|打开文件夹|Open folder
+zh|en|删除分支|Delete branch
+zh|en|保存成功|Saved successfully
+zh|en|未保存的更改|Unsaved changes
+zh|en|{0} 个错误|{0} errors
+zh|en|工作区|Workspace
+zh|en|拉取请求|Pull request
+zh|en|停止容器|Stop container
+zh|en|查看日志|View logs
+zh|en|搜索所有文件|Search all files
+zh|en|连接失败|Failed to connect
+zh|en|确定要丢弃更改吗？|Are you sure you want to discard changes?
+zh|en|龘靐齉齾|-
+es|pt|Abrir carpeta|Abrir pasta
+es|pt|Eliminar archivo|Excluir arquivo
+es|pt|Guardar todo|Salvar tudo
+es|pt|Cambios sin guardar|Alterações não salvas
+es|pt|Nueva rama|Novo branch
+es|pt|Historial de confirmaciones|Histórico de commits
+es|pt|Archivo guardado|Arquivo salvo
+es|pt|No hay cambios|Sem alterações
+es|pt|¿Eliminar la rama?|Excluir o branch?
+es|pt|Error al guardar|Falha ao salvar
+es|pt|{0} archivos modificados|{0} arquivos modificados
+es|pt|El zurriburri cuántico está frobnicado|-
+es|en|Abrir archivo|Open file
+es|en|Eliminar carpeta|Delete folder
+es|en|Cambios sin guardar|Unsaved changes
+es|en|Buscar archivos|Search files
+en|pt|Open folder|Abrir pasta
+en|pt|Delete branch|Excluir branch
+en|pt|Save all|Salvar tudo
+en|pt|Unsaved changes|Alterações não salvas
+en|pt|New file|Novo arquivo
+en|pt|Commit message|Mensagem de commit
+en|pt|Delete the file?|Excluir o arquivo?
+en|pt|Failed to save file|Falha ao salvar arquivo
+en|pt|File saved|Arquivo salvo
+en|pt|No changes|Sem alterações
+en|pt|{0} files changed|{0} arquivos alterados
+en|pt|Loading…|Carregando…
+en|pt|Running containers|Contêineres em execução
+en|pt|Docker images|Imagens Docker
+en|pt|Frobnicate the gizmo widget|-
+en|pt|Reticulating splines across the manifold|-
