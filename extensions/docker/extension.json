@@ -1,0 +1,19 @@
+{
+  "id": "docker",
+  "name": "Docker",
+  "version": "1.0.0",
+  "author": "Ced",
+  "description": "Containers, images and what is running now, with start/stop/logs.",
+  "main": "index.ts",
+  "icon": "icon.svg",
+  "permissions": {
+    "exec": ["docker"],
+    "workspace": "read",
+    "ui": ["panel", "status"]
+  },
+  "modifies": [
+    "Adds the Docker button to the top bar, which opens a centered panel",
+    "Runs the docker program (list, start, stop, remove, view logs)",
+    "Writes messages in the status bar"
+  ]
+}
