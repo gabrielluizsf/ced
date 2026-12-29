@@ -1,0 +1,20 @@
+{
+  "id": "agents",
+  "name": "Agents",
+  "version": "1.0.0",
+  "author": "Ced",
+  "description": "Live graph of the Claude Code, Codex and OpenCode agents: who created whom, their messages and the commands they run.",
+  "main": "index.ts",
+  "icon": "icon.svg",
+  "permissions": {
+    "agents": "manage",
+    "ui": ["panel", "status"]
+  },
+  "modifies": [
+    "Adds the Agents button to the top bar, which opens a tab next to the files",
+    "Shows the steps of the tasks the agents report through Ced's MCP server",
+    "Shows CPU usage, CPU temperature and free memory in the tab and in the status bar",
+    "Reads the Claude Code, Codex and OpenCode records on this computer while the tab is open (it never changes them)",
+    "Continues a closed conversation in a free terminal when you click Continue"
+  ]
+}
