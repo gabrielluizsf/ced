@@ -1,0 +1,14 @@
+{
+  "id": "sunset", "name": "Sunset", "version": "1.0.0", "author": "me",
+  "permissions": { "ui": ["theme"] },
+  "modifies": ["Adds the Sunset theme"],
+  "themes": [{
+    "id": "sunset", "name": "Sunset",
+    "colors": {
+      "background": "#1a1020", "panel": "#24162c", "text": "#ffe9dc", "dim": "#a07f95",
+      "accent": "#ff8a5c", "accent2": "#ffc857", "error": "#ff5c7a", "warning": "#ffd166",
+      "keyword": "#ff8a5c", "string": "#ffc857", "number": "#f78fb3",
+      "comment": "#80627a", "type": "#c39bff", "function": "#ffb38a"
+    }
+  }]
+}

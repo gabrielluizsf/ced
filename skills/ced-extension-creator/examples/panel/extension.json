@@ -1,0 +1,18 @@
+{
+  "id": "todos",
+  "name": "TODOs",
+  "version": "1.0.0",
+  "author": "you",
+  "description": "Lists the TODO and FIXME comments of the project.",
+  "main": "index.ts",
+  "icon": "icon.svg",
+  "permissions": {
+    "exec": ["git"],
+    "workspace": "read",
+    "ui": ["panel"]
+  },
+  "modifies": [
+    "Adds the TODOs button to the top bar, which opens a tab",
+    "Runs git grep in the project folder"
+  ]
+}
