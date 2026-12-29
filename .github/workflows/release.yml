@@ -1,0 +1,36 @@
+# Gera os arquivos que o install.sh e o install.ps1 baixam. Dispara ao enviar uma tag de versão (ex.: v0.1.0).
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          # Ubuntu mais antigo de propósito: o binário roda também em distribuições com glibc mais velha
+          - { os: ubuntu-22.04, asset: ced-linux-x86_64.tar.gz, pack: "tar -czf ced-linux-x86_64.tar.gz -C target/release ced" }
+          - { os: windows-latest, asset: ced-windows-x86_64.zip, pack: "Compress-Archive -Path target/release/ced.exe -DestinationPath ced-windows-x86_64.zip" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - run: ${{ matrix.pack }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.asset }}", path: "${{ matrix.asset }}", if-no-files-found: error }
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - run: sha256sum ced-linux-x86_64.tar.gz ced-windows-x86_64.zip > SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes ced-linux-x86_64.tar.gz ced-windows-x86_64.zip SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
