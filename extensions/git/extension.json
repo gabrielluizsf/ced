@@ -1,0 +1,19 @@
+{
+  "id": "git",
+  "name": "Git",
+  "version": "1.0.0",
+  "author": "Ced",
+  "description": "Commits, history, branches, merge, pull/push and undoing the last commit.",
+  "main": "index.ts",
+  "icon": "icon.svg",
+  "permissions": {
+    "exec": ["git"],
+    "workspace": "read",
+    "ui": ["panel", "status"]
+  },
+  "modifies": [
+    "Adds the Git button to the top bar, which opens a centered panel",
+    "Runs the git program in the open project folder (commit, push, merge, reset…)",
+    "Writes messages in the status bar"
+  ]
+}
