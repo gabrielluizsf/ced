@@ -80,6 +80,8 @@ fn shot() {
         if i == 30 { std::thread::sleep(crate::machine::FIRST); }
         if i == 4 { if let Ok(p) = std::env::var("CED_SHOT_DOC") { app.open_doc(&p); } }
         if i == 4 { if let Ok(l) = std::env::var("CED_SHOT_SETTINGS") { app.modal = Some(crate::app::Modal::Settings); app.ext.link = l; } }
+        // CED_SHOT_TERM: roda o comando no terminal embutido e espera a saída aparecer
+        if let Ok(c) = std::env::var("CED_SHOT_TERM") { if i == 6 { app.term_exec(&c); } else if i == 20 { std::thread::sleep(std::time::Duration::from_secs(1)); } else if i == 34 { app.modal = None; app.status.clear(); } }
         if i == 6 { if let Ok(n) = std::env::var("CED_SHOT_LICENSE") { app.licenses.open = true; app.licenses.chosen = n.parse().ok(); } }
         // imagens carregam fora da interface
         if (20..30).contains(&i) { std::thread::sleep(std::time::Duration::from_millis(40)); }
