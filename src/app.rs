@@ -773,6 +773,7 @@ impl App {
     pub fn run_command(&mut self, id: &str) {
         match id {
             "term_toggle" => if self.root.is_some() { self.term_toggle() },
+            "fullscreen" => crate::fullscreen::toggle(&self.ctx),
             "term_next" => if self.root.is_some() { self.term_cycle(1) },
             "term_prev" => if self.root.is_some() { self.term_cycle(-1) },
             "run" => self.do_run(false),

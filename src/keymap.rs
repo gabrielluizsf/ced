@@ -23,6 +23,7 @@ const fn kc(id: &'static str, label: &'static str, desc: &'static str, def: &'st
 
 pub static CMDS: &[KeyCmd] = &[
     kc("term_toggle", tr_mark("Toggle terminal"), tr_mark("Opens or hides the terminal panel. If all were closed, creates a new one."), "Ctrl+apostrophe", true, false),
+    kc("fullscreen", tr_mark("Full screen"), tr_mark("Enters or leaves full screen."), "F11", true, false),
     kc("term_next", tr_mark("Next terminal"), tr_mark("Moves the cursor to the next open terminal (wraps to the first at the end)."), "Ctrl+Tab", true, false),
     kc("term_prev", tr_mark("Previous terminal"), tr_mark("Moves the cursor to the previous terminal."), "Ctrl+Shift+Tab", true, false),
     kc("run", tr_mark("Run"), tr_mark("Runs the current file or project in the terminal."), "F5", true, false),

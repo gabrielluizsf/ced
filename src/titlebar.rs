@@ -1,5 +1,6 @@
 //! Barra de título própria, fundida na barra de ferramentas: área livre (arrastar, duplo clique e
 //! título) e botões da janela. No macOS a moldura do sistema continua.
+use crate::fullscreen;
 use crate::i18n::tr;
 use crate::svgicons::{self, Icon};
 use crate::theme::Theme;
@@ -16,12 +17,15 @@ pub fn window_title(root: Option<&str>) -> String {
 fn maximized(ctx: &egui::Context) -> bool { ctx.input(|i| i.viewport().maximized.unwrap_or(false)) }
 
 /// Faz de `rect` um pedaço da barra de título: arrastar move a janela e duplo clique maximiza.
+/// Em tela cheia não se arrasta, e o duplo clique sai dela.
 pub fn drag_region(ui: &Ui, rect: Rect, id: &str) {
     if NATIVE_FRAME { return; }
     let resp = ui.interact(rect, Id::new(id), Sense::click_and_drag());
     let ctx = ui.ctx();
-    if resp.double_clicked() { ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized(ctx))); }
-    else if resp.drag_started_by(PointerButton::Primary) {
+    let full = fullscreen::is_on(ctx);
+    if resp.double_clicked() {
+        if full { fullscreen::set(ctx, false); } else { ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized(ctx))); }
+    } else if !full && resp.drag_started_by(PointerButton::Primary) {
         ctx.send_viewport_cmd(ViewportCommand::StartDrag);
         // o gerenciador de janelas fica com o ponteiro: o egui não vê o botão soltar
         ctx.stop_dragging();
@@ -46,15 +50,17 @@ pub fn free_area(ui: &Ui, t: &Theme, title: &str, margin_y: f32) {
     ui.painter().galley(pos, galley, color);
 }
 
-/// Minimizar, maximizar/restaurar e fechar. Chamar num layout da direita para a esquerda.
+/// Minimizar, maximizar/restaurar (ou sair da tela cheia) e fechar. Chamar num layout da direita para a esquerda.
 pub fn window_buttons(ui: &mut Ui, t: &Theme) {
     if NATIVE_FRAME { return; }
-    let max = maximized(ui.ctx());
+    let (max, full) = (maximized(ui.ctx()), fullscreen::is_on(ui.ctx()));
     let spacing = ui.spacing().item_spacing.x;
     ui.spacing_mut().item_spacing.x = 0.0;
     if button(ui, t, Icon::WinClose, "window-close", tr("Close"), t.c_err(), t.c_bg()) { ui.ctx().send_viewport_cmd(ViewportCommand::Close); }
-    let (icon, tip) = if max { (Icon::WinRestore, tr("Restore")) } else { (Icon::WinMaximize, tr("Maximize")) };
-    if button(ui, t, icon, "window-maximize", tip, t.c_hover(), t.c_fg()) { ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(!max)); }
+    let (icon, tip) = if full { (Icon::WinRestore, tr("Exit full screen")) } else if max { (Icon::WinRestore, tr("Restore")) } else { (Icon::WinMaximize, tr("Maximize")) };
+    if button(ui, t, icon, "window-maximize", tip, t.c_hover(), t.c_fg()) {
+        if full { fullscreen::set(ui.ctx(), false); } else { ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(!max)); }
+    }
     if button(ui, t, Icon::WinMinimize, "window-minimize", tr("Minimize"), t.c_hover(), t.c_fg()) { ui.ctx().send_viewport_cmd(ViewportCommand::Minimized(true)); }
     ui.spacing_mut().item_spacing.x = spacing;
     ui.add_space(spacing);

@@ -8,6 +8,8 @@
 
 A code editor for Linux and Windows, with **LSP**, an **embedded terminal**, a file tree, quick search, Markdown preview, 7 themes (and more from extensions) and **TypeScript extensions**.
 
+Press `F11` to toggle full screen.
+
 ## Build and run
 
 ```sh
