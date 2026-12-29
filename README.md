@@ -123,7 +123,7 @@ Claude writes it, checks it and hands it to Ced, which shows the permissions for
 
 ### Writing an extension
 
-`ced --extension check FOLDER` finds mistakes without installing, and `ced --extension install FOLDER` opens the review screen. In Settings you can also paste the folder's path instead of a link.
+`ced --extension check FOLDER` finds mistakes without installing, and `ced --extension install FOLDER` opens the review screen. In the Extensions tab you can also paste the folder's path instead of a link.
 
 
 `ced --write-types ced.d.ts` writes the API types (`ced.exec`, `ced.ui.registerPanel`, UI builders such as `ced.item`, `ced.section`, `ced.ibtn`…) so you get autocompletion. TypeScript runs inside Ced itself: there is nothing else to install. Real examples live in `extensions/git` and `extensions/docker`. Installed extensions are kept in `~/.config/ced/extensions/` (Linux) or `%APPDATA%\ced\extensions\` (Windows).

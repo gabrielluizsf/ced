@@ -1,0 +1,15 @@
+{
+  "id": "extensions",
+  "name": "Extensions",
+  "version": "1.0.0",
+  "author": "Ced",
+  "description": "Install, turn on and off, and remove extensions.",
+  "main": "index.ts",
+  "icon": "icon.svg",
+  "permissions": {
+    "ui": ["panel"]
+  },
+  "modifies": [
+    "Adds the Extensions button to the top bar, which opens a tab next to the files"
+  ]
+}

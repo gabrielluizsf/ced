@@ -155,7 +155,7 @@ fn infinite_loop_is_aborted_and_syntax_errors_reported() {
 #[test]
 fn blocked_extension_does_not_run() {
     let mut h = ExtHost::new();
-    h.add(manifest::parse(NOPERM).unwrap(), "ced.log('nao deveria rodar')", HashMap::new(), false, None, Some("sem consentimento".into()));
+    h.add(manifest::parse(NOPERM).unwrap(), "ced.log('nao deveria rodar')", HashMap::new(), false, None, Some(super::State::Blocked("sem consentimento".into())));
     assert!(matches!(h.infos()[0].state, State::Blocked(_)));
 }
 
@@ -217,7 +217,7 @@ fn git_panel_stages_commits_and_undoes_the_last_commit() {
     let d = repo("git-flow");
     let root = d.to_str().unwrap();
     let mut g = Driver::new(root, "git/main");
-    assert_eq!(g.host.panels().iter().map(|p| p.key.as_str()).collect::<Vec<_>>(), ["git/main", "docker/main", "agents/main"]);
+    assert_eq!(g.host.panels().iter().map(|p| p.key.as_str()).collect::<Vec<_>>(), ["git/main", "docker/main", "agents/main", "extensions/main"]);
     g.open();
     let t = g.text();
     assert!(t.contains("main") && t.contains("All clean"), "{t}");

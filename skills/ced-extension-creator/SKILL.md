@@ -40,7 +40,7 @@ Files next to this one:
    After a change, run it again: the new version replaces the old one.
 7. **Tell the user** in a few lines what it does, which permissions it asks for
    and why. To share it, they put the folder in a public repository and others
-   paste the link in Settings > Extensions. Publish only if they ask.
+   paste the link in the Extensions tab (puzzle piece button). Publish only if they ask.
 
 ## extension.json
 

@@ -57,7 +57,7 @@ fn bad_themes_are_refused_with_the_reason() {
 #[test]
 fn a_blocked_extension_brings_no_theme() {
     let mut h = ExtHost::new();
-    h.add(manifest::parse(&example()).unwrap(), "", HashMap::new(), false, None, Some("sem consentimento".into()));
+    h.add(manifest::parse(&example()).unwrap(), "", HashMap::new(), false, None, Some(super::State::Blocked("sem consentimento".into())));
     assert!(h.themes().is_empty());
 }
 

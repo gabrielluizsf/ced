@@ -5,7 +5,7 @@ use super::*;
 fn add(h: &mut ExtHost, id: &str, opens: &str, bundled: bool, blocked: Option<String>) {
     let m = manifest::parse(&format!(r#"{{"id":"{id}","name":"X","opens":{opens},"permissions":{{"ui":["panel"]}},"modifies":["a"]}}"#)).unwrap();
     let code = "let got = ''; ced.ui.registerPanel({ id: 'p', title: 'P', place: 'tab', onFile(path) { got = path; }, render() { return ced.text('got ' + got); } });";
-    h.add(m, code, HashMap::new(), bundled, None, blocked);
+    h.add(m, code, HashMap::new(), bundled, None, blocked.map(super::State::Blocked));
 }
 
 #[test]

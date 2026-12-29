@@ -1,4 +1,4 @@
-//! Extensões dentro do app: botões na barra, painel (popup centralizado), consentimento de instalação e lista em Ajustes.
+//! Extensões dentro do app: botões na barra, painel (popup centralizado), consentimento de instalação.
 
 use crate::app::*;
 use crate::ext::install::{self, Package};
@@ -31,12 +31,14 @@ pub struct ExtState {
     fs_at: Option<Instant>,
     /// Painel em aba que está à frente dos arquivos.
     pub front: Option<String>,
+    /// O que está escolhido na tela de extensões.
+    pub view: crate::ext_manager::View,
 }
 
 impl ExtState {
     pub fn new() -> ExtState {
         ExtState { host: ExtHost::new(), reg: Registry::load(&registry::registry_file()), inputs: HashMap::new(), confirm: None, review: None,
-            link: String::new(), fetching: false, msg: String::new(), bad: false, fs_at: None, front: None }
+            link: String::new(), fetching: false, msg: String::new(), bad: false, fs_at: None, front: None, view: Default::default() }
     }
 
     /// Aviso junto do campo de instalar.
@@ -115,7 +117,7 @@ impl App {
     pub fn ext_fetch(&mut self) {
         let link = self.ext.link.trim().to_string();
         if link.is_empty() || self.ext.fetching { return; }
-        if let Some(local) = crate::ext_settings::local_folder(&link) { self.ext_fetched(install::package_from_dir(&local)); return; }
+        if let Some(local) = crate::ext_manager::local_folder(&link) { self.ext_fetched(install::package_from_dir(&local)); return; }
         if let Err(e) = install::parse_link(&link) { self.ext.note(true, e); return; }
         self.ext.fetching = true;
         self.ext.note(false, tr("Downloading…").into());
@@ -149,7 +151,7 @@ impl App {
         let Some(r) = self.ext.review.take() else { return };
         let name = r.pkg.manifest.name.clone();
         match install::commit(&r.pkg, &mut self.ext.reg, &registry::extensions_dir()) {
-            Ok(()) => { self.ext.link.clear(); self.load_extensions(); self.ext.note(false, tr_args("«{name}» installed.", &[("name", &name)])); }
+            Ok(()) => { self.ext.link.clear(); self.ext.view.picked = Some((r.pkg.manifest.id.clone(), false)); self.load_extensions(); self.ext.note(false, tr_args("«{name}» installed.", &[("name", &name)])); }
             Err(e) => self.ext.note(true, tr_args("Failed to install: {e}", &[("e", &e)])),
         }
     }
@@ -158,6 +160,14 @@ impl App {
         match install::uninstall(id, &mut self.ext.reg, &registry::extensions_dir()) {
             Ok(()) => { self.load_extensions(); self.ext.note(false, tr_args("«{id}» removed.", &[("id", &id)])); }
             Err(e) => self.ext.note(true, tr_args("Failed to remove: {e}", &[("e", &e)])),
+        }
+    }
+
+    /// Liga ou desliga uma extensão, sem apagá-la.
+    pub fn ext_turn(&mut self, id: &str, on: bool) {
+        match self.ext.reg.set_off(id, !on) {
+            Ok(()) => { self.load_extensions(); self.ext.note(false, String::new()); }
+            Err(e) => self.ext.note(true, tr_args("Could not save: {e}", &[("e", &e)])),
         }
     }
 

@@ -278,7 +278,6 @@ impl App {
                 }
             });
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                self.ext_settings_section(ui);
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(tr("SHORTCUTS")).size(11.0).color(t.c_dim()));

@@ -83,6 +83,8 @@ fn shot() {
         if i == 30 { std::thread::sleep(crate::machine::FIRST); }
         if i == 4 { if let Ok(p) = std::env::var("CED_SHOT_DOC") { app.open_doc(&p); } }
         if i == 4 { if let Ok(l) = std::env::var("CED_SHOT_SETTINGS") { app.modal = Some(crate::app::Modal::Settings); app.ext.link = l; } }
+        // CED_SHOT_EXT: abre o painel; CED_SHOT_PICK: extensão escolhida na tela delas
+        if i == 4 { if let Ok(k) = std::env::var("CED_SHOT_EXT") { app.ext_open(&k); app.ext.view.picked = std::env::var("CED_SHOT_PICK").ok().map(|id| (id.clone(), crate::ext::bundled::EXTENSIONS.iter().any(|b| b.id == id))); } }
         // CED_SHOT_TERM: roda o comando no terminal embutido e espera a saída aparecer
         if let Ok(c) = std::env::var("CED_SHOT_TERM") { if i == 6 { app.term_exec(&c); } else if i == 20 { std::thread::sleep(std::time::Duration::from_secs(1)); } else if i == 34 { app.modal = None; app.status.clear(); } }
         if i == 6 { if let Ok(n) = std::env::var("CED_SHOT_LICENSE") { app.licenses.open = true; app.licenses.chosen = n.parse().ok(); } }

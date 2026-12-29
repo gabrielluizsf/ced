@@ -58,6 +58,7 @@ impl App {
 
     /// Conteúdo da aba.
     pub fn ext_tab_body(&mut self, ui: &mut egui::Ui, key: &str) {
+        if key.split('/').next() == Some(crate::ext::bundled::MANAGER) { self.ext_manager(ui); return; }
         let events = self.ext_draw(ui, key);
         self.ext_dispatch(key, events);
         if self.modal.is_none() { let esc = ui.input(|i| i.key_pressed(egui::Key::Escape)); self.ext_confirm(ui.ctx(), esc); }

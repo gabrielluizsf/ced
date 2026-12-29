@@ -89,7 +89,7 @@ pub struct PanelInfo {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum State { Active, Failed(String), Blocked(String) }
+pub enum State { Active, Failed(String), Blocked(String), /** O usuário desligou. */ Off }
 
 #[derive(Debug, Clone)]
 pub struct ExtInfo { pub manifest: Manifest, pub bundled: bool, pub state: State }
@@ -289,14 +289,14 @@ impl ExtHost {
     }
 
     /// Carrega uma extensão a partir de arquivos já lidos. `blocked` impede a execução (sem consentimento).
-    pub fn add(&mut self, m: Manifest, code: &str, assets: HashMap<String, String>, bundled: bool, _dir: Option<PathBuf>, blocked: Option<String>) {
+    pub fn add(&mut self, m: Manifest, code: &str, assets: HashMap<String, String>, bundled: bool, _dir: Option<PathBuf>, stopped: Option<State>) {
         if self.exts.iter().any(|e| e.info.manifest.id == m.id) {
             let id = m.id.clone();
             self.exts.push(Loaded { info: ExtInfo { manifest: m, bundled, state: State::Failed(tr_args("there is already an extension with the id «{id}»", &[("id", &id)])) }, ctx: None, assets });
             return;
         }
-        if let Some(why) = blocked {
-            self.exts.push(Loaded { info: ExtInfo { manifest: m, bundled, state: State::Blocked(why) }, ctx: None, assets });
+        if let Some(state) = stopped {
+            self.exts.push(Loaded { info: ExtInfo { manifest: m, bundled, state }, ctx: None, assets });
             return;
         }
         if m.main.is_empty() {
@@ -547,7 +547,8 @@ impl ExtHost {
                 Ok(m) => {
                     let mut assets = HashMap::new();
                     assets.insert(m.icon.clone().unwrap_or_else(|| "icon.svg".into()), b.icon.to_string());
-                    self.add(m, b.code, assets, true, None, None);
+                    let off = reg.is_off(&m.id).then_some(State::Off);
+                    self.add(m, b.code, assets, true, None, off);
                 }
                 Err(e) => eprintln!("invalid built-in extension «{}»: {e}", b.id),
             }
@@ -567,10 +568,11 @@ impl ExtHost {
                 Some(g) if g.perms != m.permissions.key() => Some(tr_mark("the permissions changed after installation: reinstall from the link to review them").to_string()),
                 Some(_) => None,
             };
+            let stopped = blocked.map(State::Blocked).or_else(|| reg.is_off(&m.id).then_some(State::Off));
             let code = std::fs::read_to_string(p.join(&m.main)).unwrap_or_default();
             let mut assets = HashMap::new();
             if let Some(i) = &m.icon { if let Ok(s) = std::fs::read_to_string(p.join(i)) { assets.insert(i.clone(), s); } }
-            self.add(m, &code, assets, false, Some(p), blocked);
+            self.add(m, &code, assets, false, Some(p), stopped);
         }
     }
 }
