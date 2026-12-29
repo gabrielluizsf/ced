@@ -18,12 +18,11 @@ fn jdtls_home(program: &Path) -> Option<PathBuf> {
 }
 
 fn declared(home: &Path) -> Option<u32> {
-    use std::io::Read;
     let jar = std::fs::read_dir(home.join("plugins")).ok()?.flatten().map(|e| e.path())
         .find(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("org.eclipse.core.resources_")))?;
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(jar).ok()?).ok()?;
-    let mut text = String::new();
-    zip.by_name("META-INF/MANIFEST.MF").ok()?.take(256 * 1024).read_to_string(&mut text).ok()?;
+    let data = std::fs::read(jar).ok()?;
+    let zip = crate::own::zip::Zip::open(&data, 0xffff).ok()?;
+    let text = String::from_utf8(zip.read(zip.find("META-INF/MANIFEST.MF")?, 1024 * 1024).ok()?).ok()?;
     text.lines().find_map(|l| l.strip_prefix("Bundle-RequiredExecutionEnvironment: JavaSE-"))?.trim().parse().ok()
 }
 
@@ -72,14 +71,10 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn reads_the_java_the_installed_jdtls_needs() {
-        use std::io::Write;
         let d = std::env::temp_dir().join(format!("ced-jdtls-{}", std::process::id()));
         for sub in ["jdtls/bin", "jdtls/plugins", "bin"] { std::fs::create_dir_all(d.join(sub)).unwrap(); }
-        let jar = std::fs::File::create(d.join("jdtls/plugins/org.eclipse.core.resources_3.0.jar")).unwrap();
-        let mut zip = zip::ZipWriter::new(jar);
-        zip.start_file("META-INF/MANIFEST.MF", zip::write::SimpleFileOptions::default()).unwrap();
-        zip.write_all(b"Manifest-Version: 1.0\r\nBundle-RequiredExecutionEnvironment: JavaSE-25\r\n").unwrap();
-        zip.finish().unwrap();
+        let jar = crate::own::zip_make::make(&[("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\r\nBundle-RequiredExecutionEnvironment: JavaSE-25\r\n")]);
+        std::fs::write(d.join("jdtls/plugins/org.eclipse.core.resources_3.0.jar"), jar).unwrap();
         std::fs::write(d.join("jdtls/bin/jdtls"), "#!/usr/bin/env python3\n").unwrap();
         std::fs::write(d.join("bin/jdtls"), format!("#!/bin/sh\nexec \"{}\" \"$@\"\n", d.join("jdtls/bin/jdtls").display())).unwrap();
         assert_eq!(required(&d.join("bin/jdtls")), 25);

@@ -27,13 +27,12 @@ notify = "7"
 rfs_br = "1.2.0"
 serde_json = "1"
 # Extensões em TypeScript: Oxc converte TS -> JS e Boa (motor JS em Rust puro) executa
-boa_engine = "0.22"
+boa_engine = { version = "0.22", default-features = false, features = ["float16", "xsum"] }
 oxc = { version = "0.164", features = ["transformer", "codegen", "semantic", "ast_visit"] }
 # Ícone PNG do atalho (.desktop)
 png = "0.17"
-ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# descomprime os .zip lidos por src/own/zip.rs
+flate2 = "1"
 # imagens abertas em abas e a prévia das tarefas
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "ico", "tga"] }
 # lê o banco do OpenCode (painel Agents); traz o SQLite junto, sem depender do que há no sistema

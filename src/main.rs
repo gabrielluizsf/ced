@@ -6,7 +6,7 @@ mod agents; mod app; mod binfile; mod dialogs; mod doc; mod editor; mod encoding
 mod lsp_java; mod lsp_launch; mod lsp_report; mod lsp_state; mod lsp_typescript; mod toolpath;
 mod ext; mod ext_tabs; mod image_file; mod image_view; mod remote; mod tasks;
 mod machine; mod ext_ui; mod md; mod orb; mod platform; mod search; mod settings; mod suites; mod svgicons; mod term_cells; mod term_layout; mod terminal; mod theme; mod translate; mod ui;
-mod titlebar; mod window_edges; mod theme_list; mod brand; mod tags; mod motion; mod resume; mod crisp; mod claude_skill;
+mod titlebar; mod window_edges; mod theme_list; mod brand; mod tags; mod own; mod motion; mod resume; mod crisp; mod claude_skill;
 #[cfg(test)]
 mod claude_skill_tests;
 #[cfg(all(test, not(target_os = "macos")))]

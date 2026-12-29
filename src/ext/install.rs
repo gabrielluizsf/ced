@@ -5,7 +5,8 @@
 use super::manifest::{self, Manifest};
 use super::registry::{Grant, Registry};
 use crate::i18n::{tr, tr_args};
-use std::io::{Cursor, Read};
+use crate::own::{download, zip::Zip};
+use std::io::Read;
 use std::path::Path;
 
 const MAX_ZIP: u64 = 8 * 1024 * 1024;
@@ -74,26 +75,6 @@ pub fn parse_link(link: &str) -> Result<Source, String> {
     Ok(Source { repo: format!("https://{host}/{repo_path}"), host, archive, subdir: if sub.is_empty() { None } else { Some(sub.join("/")) } })
 }
 
-fn ensure_tls() {
-    use std::sync::Once;
-    static ONCE: Once = Once::new();
-    #[allow(deprecated)]
-    ONCE.call_once(|| { let _ = rustls::crypto::ring::default_provider().install_default(); });
-}
-
-/// Só https, também depois de redirecionamentos.
-pub(super) fn agent() -> ureq::Agent {
-    ensure_tls();
-    ureq::Agent::config_builder().https_only(true).timeout_global(Some(std::time::Duration::from_secs(60))).max_redirects(5).build().into()
-}
-
-/// Baixa o .zip, até o limite de tamanho.
-pub fn download(src: &Source) -> Result<Vec<u8>, String> {
-    let mut resp = agent().get(&src.archive).header("User-Agent", "ced-extension-installer").call()
-        .map_err(|e| tr_args("could not download {url}: {e}", &[("url", &src.archive), ("e", &e)]))?;
-    resp.body_mut().with_config().limit(MAX_ZIP).read_to_vec().map_err(|e| tr_args("download failed or exceeded 8 MiB: {e}", &[("e", &e)]))
-}
-
 fn safe_components(name: &str) -> Option<Vec<String>> {
     if name.contains('\\') || name.starts_with('/') || name.contains('\0') { return None; }
     let mut v = Vec::new();
@@ -106,17 +87,15 @@ fn safe_components(name: &str) -> Option<Vec<String>> {
 
 /// Valida o .zip e monta o pacote. Rejeita caminhos perigosos (zip-slip), links simbólicos e arquivos grandes demais.
 pub fn package_from_zip(bytes: &[u8], subdir: Option<&str>, source: &str) -> Result<Package, String> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| tr_args("the downloaded file is not a valid .zip: {e}", &[("e", &e)]))?;
-    if zip.len() > MAX_ENTRIES { return Err(tr_args("the repository has too many files (>{max})", &[("max", &MAX_ENTRIES)])); }
+    let zip = Zip::open(bytes, MAX_ENTRIES).map_err(|e| tr_args("the downloaded file is not a valid .zip: {e}", &[("e", &e)]))?;
 
     // 1) lista (caminho, índice), validando cada nome
     let mut entries: Vec<(Vec<String>, usize)> = Vec::new();
-    for i in 0..zip.len() {
-        let f = zip.by_index(i).map_err(|e| e.to_string())?;
-        let raw = String::from_utf8_lossy(f.name_raw()).into_owned();
-        let comps = safe_components(&raw).ok_or_else(|| tr_args("dangerous path in the archive: «{path}»", &[("path", &raw)]))?;
-        if f.is_dir() || comps.is_empty() { continue; }
-        if f.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) { return Err(tr_args("the archive contains a symbolic link («{path}»)", &[("path", &raw)])); }
+    for (i, f) in zip.entries.iter().enumerate() {
+        let raw = &f.name;
+        let comps = safe_components(raw).ok_or_else(|| tr_args("dangerous path in the archive: «{path}»", &[("path", &raw)]))?;
+        if raw.ends_with('/') || comps.is_empty() { continue; }
+        if f.link { return Err(tr_args("the archive contains a symbolic link («{path}»)", &[("path", &raw)])); }
         entries.push((comps, i));
     }
     // 2) o zip de repositório vem dentro de uma pasta única ("repo-ramo/"): tira esse prefixo
@@ -137,11 +116,9 @@ pub fn package_from_zip(bytes: &[u8], subdir: Option<&str>, source: &str) -> Res
     let mut total = 0u64;
     let mut out: Vec<(String, String)> = Vec::new();
     for (name, i) in files {
-        let f = zip.by_index(i).map_err(|e| e.to_string())?;
-        if f.size() > MAX_FILE { return Err(tr_args("«{name}» is larger than 1 MiB", &[("name", &name)])); }
-        let mut buf = Vec::new();
-        f.take(MAX_FILE + 1).read_to_end(&mut buf).map_err(|e| e.to_string())?;
-        if buf.len() as u64 > MAX_FILE { return Err(tr_args("«{name}» is larger than 1 MiB", &[("name", &name)])); }
+        let f = &zip.entries[i];
+        if f.size > MAX_FILE { return Err(tr_args("«{name}» is larger than 1 MiB", &[("name", &name)])); }
+        let buf = zip.read(f, MAX_FILE).map_err(|e| format!("«{name}»: {e}"))?;
         total += buf.len() as u64;
         if total > MAX_TOTAL { return Err(tr("the extension is larger than 5 MiB").into()); }
         out.push((name.clone(), String::from_utf8(buf).map_err(|_| tr_args("«{name}» is not UTF-8 text", &[("name", &name)]))?));
@@ -181,7 +158,7 @@ fn finish(mut out: Vec<(String, String)>, ignored: usize, source: &str) -> Resul
 
 pub fn fetch(link: &str) -> Result<Package, String> {
     let src = parse_link(link)?;
-    let bytes = download(&src)?;
+    let bytes = download::get(&src.archive, MAX_ZIP)?;
     package_from_zip(&bytes, src.subdir.as_deref(), &src.repo)
 }
 
@@ -209,14 +186,7 @@ pub fn uninstall(id: &str, reg: &mut Registry, ext_dir: &Path) -> std::io::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
-
-    fn make_zip(files: &[(&str, &str)]) -> Vec<u8> {
-        let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        let o = zip::write::SimpleFileOptions::default();
-        for (n, c) in files { w.start_file(*n, o).unwrap(); w.write_all(c.as_bytes()).unwrap(); }
-        w.finish().unwrap().into_inner()
-    }
+    fn make_zip(files: &[(&str, &str)]) -> Vec<u8> { crate::own::zip_make::make(&files.iter().map(|(n, t)| (*n, t.as_bytes())).collect::<Vec<_>>()) }
     const MJ: &str = r#"{"id":"demo","name":"Demo","version":"1.2.0","permissions":{"exec":["git"],"workspace":"read","ui":["panel"]},"modifies":["Botão Demo"]}"#;
 
     #[test]

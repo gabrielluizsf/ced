@@ -17,8 +17,6 @@ mod host_tests;
 pub mod icons;
 pub mod install;
 #[cfg(test)]
-mod download_tests;
-#[cfg(test)]
 mod i18n_tests;
 #[cfg(test)]
 pub mod idiomas_dir_tests;
