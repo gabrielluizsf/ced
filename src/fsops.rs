@@ -1,4 +1,4 @@
-//! Operações de arquivo. Toda a E/S de arquivos do editor passa pelo crate `rfs_br` 1.2
+//! Operações de arquivo. Toda a E/S de arquivos do editor passa pelo crate `rfs_br` 1.3
 //! (https://crates.io/crates/rfs_br), com escrita atômica ao salvar; só o rename — que o crate não oferece — usa `std::fs`.
 use rfs_br::file_system::{FileSystem, LocalFileSystem};
 use crate::encoding::{self, TextEnc};
@@ -61,20 +61,10 @@ pub fn remove_all(path: &Path) -> io::Result<()> {
 pub fn read_any(path: &Path) -> io::Result<(String, TextEnc)> { fs::read(path).map(encoding::decode) }
 
 /// Abre para ler em pedaços, a partir de `offset`.
-pub fn reader_from(path: &str, offset: u64) -> io::Result<fs::File> {
-    use io::Seek;
-    let mut f = fs::File::open(path)?;
-    f.seek(io::SeekFrom::Start(offset))?;
-    Ok(f)
-}
+pub fn reader_from(path: &str, offset: u64) -> io::Result<fs::File> { plain().open_at(path, offset) }
 
 /// Lê só um trecho: no máximo `len` bytes a partir de `offset` (menos, se o arquivo acabar antes).
-pub fn read_range(path: &str, offset: u64, len: u64) -> io::Result<Vec<u8>> {
-    use io::Read;
-    let mut out = Vec::new();
-    reader_from(path, offset)?.take(len).read_to_end(&mut out)?;
-    Ok(out)
-}
+pub fn read_range(path: &str, offset: u64, len: u64) -> io::Result<Vec<u8>> { plain().read_range(path, offset, len) }
 
 /// Lê um arquivo de texto UTF-8.
 pub fn read_text(path: &Path) -> io::Result<String> { plain().read_file(&s(path)) }
