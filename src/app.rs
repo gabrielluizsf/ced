@@ -1,5 +1,6 @@
 //! Estado e lógica do Ced: documentos, LSP, árvore, terminais, atalhos e comandos. O desenho fica em `ui.rs`/`editor.rs`.
 use crate::doc::{self, Doc};
+use crate::edit::At;
 use crate::highlight::Highlighter;
 use crate::i18n::{tr, tr_args};
 use crate::keymap::Keymap;
@@ -25,8 +26,9 @@ pub const AUTOSAVE_MS: u64 = 800;
 pub const CHANGE_MS: u64 = 250;
 /// Acima disto o Ced confirma antes de abrir.
 const BIG_FILE: u64 = 8 << 20;
-/// Memória gasta pelo editor por byte de texto (estimativa medida em `editor_memory`).
-const MEM_PER_BYTE: u64 = 240;
+/// Memória gasta pelo editor por byte de texto (medido em `edit::tests::bench`: 2,5 num arquivo
+/// recém-aberto e 7 com tudo colorido).
+const MEM_PER_BYTE: u64 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FsKind { Create, Remove, Rename, Data }
@@ -56,11 +58,11 @@ pub struct Popup {
 }
 
 #[allow(dead_code)]
-pub struct Completion { pub items: Vec<CompItem>, pub sel: usize, pub start: usize, pub pos: Pos2 }
+pub struct Completion { pub items: Vec<CompItem>, pub sel: usize, pub start: At, pub pos: Pos2 }
 
 pub enum Req {
-    Complete { path: String, idx: usize },
-    Hover { path: String, idx: usize, pos: Pos2, from_mouse: bool, word: String, chain: String },
+    Complete { path: String, at: At },
+    Hover { path: String, at: At, pos: Pos2, from_mouse: bool, word: String, chain: String },
     Def { path: String },
 }
 
@@ -144,7 +146,7 @@ pub struct App {
     pub search: SearchState,
     pub popup: Option<Popup>,
     pub comp: Option<Completion>,
-    pub hover_track: Option<(String, usize, Instant, bool)>,
+    pub hover_track: Option<(String, At, Instant, bool)>,
     pub popup_rect: Option<egui::Rect>,
     pub last_cursor_pos: Option<Pos2>,
     pub capturing: Option<String>,
@@ -210,7 +212,6 @@ impl App {
         self.theme = t;
         self.pal = Palette::from_theme(t);
         t.apply(&self.ctx);
-        for d in &mut self.docs { d.hl_cache = None; d.galley_cache = None; }
     }
 
     pub fn save_settings(&mut self) { self.s.keys = self.keys.overrides.clone(); self.s.save(); }
@@ -263,7 +264,7 @@ impl App {
     /// Editar um arquivo grande carrega tudo: avisa quanto de memória isso gasta.
     pub fn ask_big(&mut self, path: &str, size: u64, pos: Option<(usize, usize)>) {
         self.modal = Some(Modal::Confirm {
-            msg: tr_args("\"{name}\" is {mb} MB. Opened in the editor, it may take about {gb} GB of memory.\n\nOpen it anyway?", &[("name", &crate::platform::file_name(path)), ("mb", &(size >> 20)), ("gb", &format!("{:.1}", (size * MEM_PER_BYTE) as f64 / (1u64 << 30) as f64))]),
+            msg: tr_args("\"{name}\" is {mb} MB. Opened in the editor, it may take about {mem} MB of memory, and code suggestions stay off.\n\nOpen it anyway?", &[("name", &crate::platform::file_name(path)), ("mb", &(size >> 20)), ("mem", &((size * MEM_PER_BYTE) >> 20))]),
             ok: tr("Open").into(), danger: true, action: ConfirmAction::OpenBig(path.to_string(), pos),
         });
     }
@@ -308,6 +309,9 @@ impl App {
         self.lsp_detach(i);
         self.popup = None;
         self.comp = None;
+        // quem reabre o arquivo volta para o mesmo lugar
+        let (id, sel) = (crate::editor::text_id(&self.docs[i]), self.docs[i].field.sel);
+        self.ctx.data_mut(|m| m.insert_temp(id, sel));
         self.docs.remove(i);
         if self.active >= self.docs.len() && !self.docs.is_empty() { self.active = self.docs.len() - 1; }
         if i < self.active { self.active -= 1; }
@@ -403,7 +407,8 @@ impl App {
     pub fn lsp_attach(&mut self, i: usize) {
         let Some(root) = self.root.clone() else { return };
         let Some(d) = self.docs.get(i) else { return };
-        if d.huge.is_some() { return; }
+        // o servidor recebe o texto inteiro a cada pausa: num arquivo destes travaria os dois
+        if d.huge.is_some() || d.text.len() as u64 > BIG_FILE { return; }
         let Some(l) = lang::detect(&d.path) else { return };
         // fonte de classe Java tirado de um .jar: só leitura, sem servidor
         if Path::new(&d.path).starts_with(crate::lsp_state::virtual_dir()) { return; }
@@ -431,15 +436,13 @@ impl App {
         d.diags.clear();
     }
 
-    /// Envia um pedido de posição ao servidor do documento `i`. `idx` = índice de caractere.
-    pub fn lsp_request(&mut self, i: usize, method: &str, idx: usize, req: Req) -> bool {
+    /// Envia um pedido de posição ao servidor do documento `i`. `at` = (linha, coluna em caracteres).
+    pub fn lsp_request(&mut self, i: usize, method: &str, at: At, req: Req) -> bool {
         let Some(d) = self.docs.get(i) else { return false };
         let (Some(sid), true) = (d.server, d.opened) else { return false };
         let Some(s) = self.servers.get(&sid) else { return false };
         if !s.is_ready() { return false; }
-        let (line, col) = doc::line_col(&d.text, idx);
-        let u16c = lsp::utf16_col(doc::line_text(&d.text, line), col);
-        let id = s.request_pos(method, &d.uri, line, u16c);
+        let id = s.request_pos(method, &d.uri, at.0, lsp::utf16_col(d.text.line(at.0), at.1));
         self.reqs.insert((sid, id), req);
         true
     }
@@ -453,7 +456,6 @@ impl App {
             Event::Diagnostics { uri, diags } => {
                 if let Some(d) = self.docs.iter_mut().find(|d| d.uri == uri) {
                     d.diags = diags.iter().filter_map(lsp::parse_diag).collect();
-                    d.galley_cache = None;
                 }
             }
             Event::Message { kind, text } => { if kind <= 2 { self.status(format!("LSP: {text}")); } }
@@ -468,18 +470,18 @@ impl App {
 
     fn on_reply(&mut self, req: Req, result: Result<serde_json::Value, String>) {
         match req {
-            Req::Complete { path, idx } => {
+            Req::Complete { path, at } => {
                 let Ok(v) = result else { return };
                 let items = lsp::parse_completion(&v);
                 let Some(i) = self.find_doc(&path) else { return };
                 if items.is_empty() { self.status(tr("No suggestions")); return; }
-                let start = doc::ident_range(&self.docs[i].text, idx.saturating_sub(1)).filter(|r| r.1 == idx).map(|r| r.0).unwrap_or(idx);
-                self.comp = Some(Completion { items, sel: 0, start, pos: Pos2::ZERO });
+                let start = doc::ident_range(self.docs[i].text.line(at.0), at.1.saturating_sub(1)).filter(|r| r.1 == at.1).map_or(at.1, |r| r.0);
+                self.comp = Some(Completion { items, sel: 0, start: (at.0, start), pos: Pos2::ZERO });
             }
-            Req::Hover { path, idx, pos, from_mouse, word, chain } => {
+            Req::Hover { path, at, pos, from_mouse, word, chain } => {
                 let md = result.ok().map(|v| lsp::hover_markdown(&v)).unwrap_or_default();
                 let Some(i) = self.find_doc(&path) else { return };
-                let diags = self.diags_at(i, idx);
+                let diags = self.diags_at(i, at);
                 if !md.trim().is_empty() {
                     self.popup = Some(Popup { path, idx: i, pos, diags, md: crate::md::parse(&md), text: None, from_mouse });
                 } else if let Some((argv, title)) = lang::detect(&path).and_then(|l| lang::doc_fallback_argv(l, &word, &chain)) {
@@ -505,9 +507,9 @@ impl App {
         }
     }
 
-    pub fn diags_at(&self, i: usize, idx: usize) -> Vec<(i64, String)> {
+    pub fn diags_at(&self, i: usize, at: At) -> Vec<(i64, String)> {
         let d = &self.docs[i];
-        d.diags.iter().filter(|g| { let (a, b) = doc::diag_char_range(&d.text, g); a <= idx && idx < b })
+        d.diags.iter().filter(|g| { let (a, b) = doc::diag_range(&d.text, g); a <= at && at < b })
             .map(|g| (g.sev, if g.src.is_empty() { g.msg.clone() } else { format!("{} ({})", g.msg, g.src) })).collect()
     }
 
@@ -517,8 +519,8 @@ impl App {
         if let Some(d) = self.docs.iter().find(|d| d.path == from) { self.nav.push((from.to_string(), d.cursor.0, d.cursor.1)); }
         let col = match doc::Doc::open(&t.path) { _ if self.find_doc(&t.path).is_some() => {
             let d = &self.docs[self.find_doc(&t.path).unwrap()];
-            lsp::char_col(doc::line_text(&d.text, line), col16)
-        } Ok(d) => lsp::char_col(doc::line_text(&d.text, line), col16), Err(_) => col16 };
+            lsp::char_col(d.text.line(line), col16)
+        } Ok(d) => lsp::char_col(d.text.line(line), col16), Err(_) => col16 };
         self.open_at(&t.path, line, col);
     }
 
@@ -808,42 +810,41 @@ impl App {
         self.modal = Some(Modal::Folder(PickerState { input: start.to_string_lossy().into_owned(), cwd: start, show_hidden: false }));
     }
 
-    pub fn cursor_idx(&self) -> usize {
-        self.docs.get(self.active).map(|d| doc::char_idx(&d.text, d.cursor.0, d.cursor.1)).unwrap_or(0)
-    }
+    pub fn cursor_at(&self) -> At { self.docs.get(self.active).map_or((0, 0), |d| d.cursor) }
 
     pub fn do_complete(&mut self) {
         let i = self.active;
         if i >= self.docs.len() { return; }
-        let idx = self.cursor_idx();
+        let at = self.cursor_at();
         let path = self.docs[i].path.clone();
-        if !self.lsp_request(i, "textDocument/completion", idx, Req::Complete { path, idx }) { self.status(tr("No language server for this file")); }
+        if !self.lsp_request(i, "textDocument/completion", at, Req::Complete { path, at }) { self.status(tr("No language server for this file")); }
     }
 
-    pub fn definition_at_cursor(&mut self) { let idx = self.cursor_idx(); self.definition_at(idx); }
+    pub fn definition_at_cursor(&mut self) { self.definition_at(self.cursor_at()); }
 
-    pub fn definition_at(&mut self, idx: usize) { self.def_start(idx); }
+    pub fn definition_at(&mut self, at: At) { self.def_start(at); }
 
     /// Documentação/erros do símbolo. `pos` é onde mostrar o popup.
-    pub fn docs_at(&mut self, idx: usize, pos: Pos2, from_mouse: bool) {
+    pub fn docs_at(&mut self, at: At, pos: Pos2, from_mouse: bool) {
         let i = self.active;
         if i >= self.docs.len() { return; }
         let path = self.docs[i].path.clone();
-        let word = doc::ident_range(&self.docs[i].text, idx).map(|(a, b)| self.docs[i].text.chars().skip(a).take(b - a).collect::<String>()).unwrap_or_default();
-        let chain = doc::chain_at(&self.docs[i].text, idx);
-        let diags = self.diags_at(i, idx);
-        let req = Req::Hover { path: path.clone(), idx, pos, from_mouse, word, chain };
-        if !self.lsp_request(i, "textDocument/hover", idx, req) {
+        let line = self.docs[i].text.line(at.0);
+        let word = doc::ident_range(line, at.1).map(|(a, b)| line.chars().skip(a).take(b - a).collect::<String>()).unwrap_or_default();
+        let chain = doc::chain_at(line, at.1);
+        let diags = self.diags_at(i, at);
+        let req = Req::Hover { path: path.clone(), at, pos, from_mouse, word, chain };
+        if !self.lsp_request(i, "textDocument/hover", at, req) {
             if !diags.is_empty() { self.popup = Some(Popup { path, idx: i, pos, diags, md: vec![], text: None, from_mouse }); }
             else if !from_mouse { self.status(tr("No language server for this file")); }
         }
     }
 
     pub fn do_docs(&mut self) {
-        let idx = self.cursor_idx();
+        let at = self.cursor_at();
         let pos = self.comp.as_ref().map(|c| c.pos).unwrap_or(Pos2::new(300.0, 200.0));
         let pos = self.last_cursor_pos.unwrap_or(pos);
-        self.docs_at(idx, pos, false);
+        self.docs_at(at, pos, false);
     }
 
     // ---------------- busca ----------------
@@ -940,7 +941,7 @@ impl App {
         if self.docs[i].is_picture() { if let Some(v) = &mut self.docs[i].image { v.reload(); } return; }
         let path = self.docs[i].path.clone();
         let Ok((txt, enc)) = crate::fsops::read_any(Path::new(&path)) else { return };
-        if txt == self.docs[i].text { self.docs[i].enc = enc; return; }
+        if txt == *self.docs[i].text { self.docs[i].enc = enc; return; }
         if self.docs[i].dirty {
             self.modal = Some(Modal::Confirm {
                 msg: tr_args("The file \"{name}\" changed on disk. Reload and discard your local changes?", &[("name", &crate::platform::file_name(&path))]),

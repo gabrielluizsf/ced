@@ -71,7 +71,7 @@ fn sources() -> Vec<(PathBuf, String)> {
         for e in std::fs::read_dir(dir).unwrap().flatten() {
             let p = e.path();
             let name = p.file_name().unwrap().to_string_lossy().into_owned();
-            if p.is_dir() { if name != "translate" { walk(&p, out); } }
+            if p.is_dir() { if name != "translate" && name != "tests" { walk(&p, out); } }
             else if name.ends_with(".rs") && !name.ends_with("tests.rs") && !name.ends_with("_test.rs") {
                 let text = std::fs::read_to_string(&p).unwrap();
                 out.push((p, text.split("#[cfg(test)]\nmod tests {").next().unwrap().to_string()));

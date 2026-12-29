@@ -1,6 +1,7 @@
 //! O que o App faz em volta dos servidores: ligar e religar, explicar por que um morreu e insistir no
 //! "ir para definição" enquanto o servidor ainda está carregando.
 use crate::app::*;
+use crate::edit::At;
 use crate::i18n::{tr, tr_args};
 use crate::lang::{self, Lang};
 use crate::lsp::{self, Target};
@@ -17,7 +18,7 @@ const YOUNG: Duration = Duration::from_secs(20);
 const QUIET_TRIES: u32 = 5;
 
 /// Um Ctrl+clique esperando resposta.
-struct Pending { path: String, version: i64, idx: usize, started: Instant, next: Option<Instant>, tries: u32 }
+struct Pending { path: String, version: i64, at: At, started: Instant, next: Option<Instant>, tries: u32 }
 
 struct Running { lang: &'static Lang, program: PathBuf, since: Instant }
 
@@ -142,7 +143,7 @@ impl App {
         drop(s);
         let key = self.server_keys.iter().find(|(_, v)| **v == sid).map(|(k, _)| k.clone());
         if let Some(k) = &key { self.server_keys.remove(k); }
-        for d in &mut self.docs { if d.server == Some(sid) { d.server = None; d.opened = false; d.diags.clear(); d.galley_cache = None; } }
+        for d in &mut self.docs { if d.server == Some(sid) { d.server = None; d.opened = false; d.diags.clear(); } }
         self.reqs.retain(|k, _| k.0 != sid);
         self.lsp_x.extra.retain(|k, _| k.0 != sid);
         let run = self.lsp_x.running.remove(&sid);
@@ -168,7 +169,7 @@ impl App {
     }
 
     // ---------------- ir para definição ----------------
-    pub fn def_start(&mut self, idx: usize) {
+    pub fn def_start(&mut self, at: At) {
         let i = self.active;
         let Some(d) = self.docs.get(i) else { return };
         let Some(l) = lang::detect(&d.path) else { self.status(tr("No language server for this file")); return };
@@ -182,14 +183,14 @@ impl App {
             }
         }
         let d = &self.docs[i];
-        self.lsp_x.pending = Some(Pending { path: d.path.clone(), version: d.version, idx, started: Instant::now(), next: Some(Instant::now()), tries: 0 });
+        self.lsp_x.pending = Some(Pending { path: d.path.clone(), version: d.version, at, started: Instant::now(), next: Some(Instant::now()), tries: 0 });
         self.def_tick();
     }
 
     /// Envia (ou reenvia) o pedido pendente quando o servidor puder recebê-lo.
     fn def_send(&mut self) {
         let Some(p) = &self.lsp_x.pending else { return };
-        let (path, idx, version) = (p.path.clone(), p.idx, p.version);
+        let (path, at, version) = (p.path.clone(), p.at, p.version);
         let i = self.active;
         // o usuário mudou de arquivo ou editou: não pular de surpresa
         if !self.docs.get(i).is_some_and(|d| d.path == path && d.version == version) { self.lsp_x.pending = None; return; }
@@ -198,7 +199,7 @@ impl App {
         } else {
             self.lsp_open_if_ready(i);
             self.lsp_flush_change(i);
-            if self.lsp_request(i, "textDocument/definition", idx, Req::Def { path }) {
+            if self.lsp_request(i, "textDocument/definition", at, Req::Def { path }) {
                 if let Some(p) = self.lsp_x.pending.as_mut() { p.next = None; }
                 return;
             }
@@ -237,7 +238,7 @@ impl App {
         let Some(p) = &self.lsp_x.pending else { return };
         let i = self.active;
         if p.path != from || !self.docs.get(i).is_some_and(|d| d.path == from && d.version == p.version) { self.lsp_x.pending = None; return; }
-        let (tries, idx, age) = (p.tries, p.idx, p.started.elapsed());
+        let (tries, at, age) = (p.tries, p.at, p.started.elapsed());
         let sid = self.docs[i].server.unwrap_or(0);
         let loading = self.servers.get(&sid).is_some_and(|s| s.is_busy());
         let young = self.lsp_x.running.get(&sid).is_some_and(|r| r.since.elapsed() < YOUNG);
@@ -262,7 +263,7 @@ impl App {
             (0, Err(e)) => self.status(tr_args("Definition failed: {e}", &[("e", &short(&e, 160))])),
             (0, Ok(_)) => {
                 if let Some(u) = answered_elsewhere { self.status(tr_args("Definition is not a file Ced can open: {uri}", &[("uri", &short(&u, 120))])); }
-                else if !self.def_links(&from, idx) { self.status(tr("Definition not found")); }
+                else if !self.def_links(&from, at) { self.status(tr("Definition not found")); }
             }
             (1, _) => self.jump_to(&from, &targets[0]),
             _ => self.modal = Some(Modal::Targets(targets)),
@@ -271,13 +272,12 @@ impl App {
 
     // ---------------- links (HTML/CSS) e classes Java ----------------
     /// HTML e CSS não dão "definição" para `href`/`src`/`@import`: isso vem como link do documento.
-    fn def_links(&mut self, from: &str, idx: usize) -> bool {
+    fn def_links(&mut self, from: &str, at: At) -> bool {
         let i = self.active;
         let Some(d) = self.docs.get(i) else { return false };
         if !has_links(from) { return false; }
         let Some((sid, s)) = d.server.and_then(|sid| Some((sid, self.servers.get(&sid)?))) else { return false };
-        let (line, col) = crate::doc::line_col(&d.text, idx);
-        let utf16 = lsp::utf16_col(crate::doc::line_text(&d.text, line), col);
+        let (line, utf16) = (at.0, lsp::utf16_col(d.text.line(at.0), at.1));
         let id = s.request("textDocument/documentLink", json!({"textDocument": {"uri": d.uri}}));
         self.lsp_x.extra.insert((sid, id), Extra::Links { path: from.to_string(), line, utf16 });
         true

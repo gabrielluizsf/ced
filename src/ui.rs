@@ -416,7 +416,7 @@ impl App {
 
     fn md_view(&mut self, ui: &mut egui::Ui, idx: usize) {
         let t = self.theme;
-        let key = crate::doc::fnv(&self.docs[idx].text);
+        let key = self.docs[idx].text.rev();
         if self.docs[idx].md_cache.as_ref().map(|c| c.0) != Some(key) {
             let blocks = md::parse(&self.docs[idx].text);
             self.docs[idx].md_cache = Some((key, blocks));

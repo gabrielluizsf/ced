@@ -45,6 +45,30 @@ lto = "thin"
 codegen-units = 4
 strip = true
 
+# Só para os testes: as bibliotecas que mais pesam neles já vêm otimizadas.
+[profile.dev.package.syntect]
+opt-level = 2
+[profile.dev.package.fancy-regex]
+opt-level = 2
+[profile.dev.package.regex-automata]
+opt-level = 2
+[profile.dev.package.aho-corasick]
+opt-level = 2
+[profile.dev.package.memchr]
+opt-level = 2
+[profile.dev.package.egui]
+opt-level = 2
+[profile.dev.package.epaint]
+opt-level = 2
+[profile.dev.package.ecolor]
+opt-level = 2
+[profile.dev.package.emath]
+opt-level = 2
+[profile.dev.package.ab_glyph]
+opt-level = 2
+[profile.dev.package.ab_glyph_rasterizer]
+opt-level = 2
+
 [dev-dependencies]
 # mesma versão que o egui_extras usa para os ícones SVG: o teste rasteriza cada ícone
 resvg = "0.37"

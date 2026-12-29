@@ -3,7 +3,7 @@
 
 use crate::app::App;
 use crate::settings::Settings;
-use eframe::egui::{self, epaint, Color32, Pos2, TextureId};
+use eframe::egui::{self, epaint, Color32, Pos2, Rect, TextureId};
 use eframe::App as _;
 use std::collections::HashMap;
 
@@ -31,13 +31,16 @@ fn raster(prims: &[egui::ClippedPrimitive], texs: &HashMap<TextureId, Tex>, w: u
             let side = |a: Pos2, b: Pos2, p: Pos2| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
             let area = side(v[0].pos, v[1].pos, v[2].pos);
             if area == 0.0 { continue; }
+            // a mesma conta para os dois triângulos que dividem a aresta; o zero fica com um deles só
+            let above = |a: Pos2, b: Pos2, p: Pos2| if (a.x, a.y) < (b.x, b.y) { side(a, b, p) >= 0.0 } else { side(b, a, p) >= 0.0 };
+            let edges = [(1, 2, 0), (2, 0, 1), (0, 1, 2)].map(|(a, b, o)| (v[a].pos, v[b].pos, above(v[a].pos, v[b].pos, v[o].pos)));
             let (x0, x1) = (v.iter().map(|q| q.pos.x).fold(f32::MAX, f32::min).max(c.left()).max(0.0) as usize, v.iter().map(|q| q.pos.x).fold(0.0, f32::max).min(c.right()).min(w as f32).ceil() as usize);
             let (y0, y1) = (v.iter().map(|q| q.pos.y).fold(f32::MAX, f32::min).max(c.top()).max(0.0) as usize, v.iter().map(|q| q.pos.y).fold(0.0, f32::max).min(c.bottom()).min(h as f32).ceil() as usize);
             for y in y0..y1 { for x in x0..x1 {
                 let q = Pos2::new(x as f32 + 0.5, y as f32 + 0.5);
                 let k = [side(v[1].pos, v[2].pos, q) / area, side(v[2].pos, v[0].pos, q) / area, side(v[0].pos, v[1].pos, q) / area];
                 // regra da borda: cada pixel pertence a um triângulo só
-                if k.iter().any(|k| *k < 0.0) { continue; }
+                if edges.iter().any(|(a, b, inside)| above(*a, *b, q) != *inside) { continue; }
                 let mix = |f: &dyn Fn(usize) -> f32| k[0] * f(0) + k[1] * f(1) + k[2] * f(2);
                 let (u, vv) = (mix(&|i| v[i].uv.x) * t.w as f32, mix(&|i| v[i].uv.y) * t.h as f32);
                 let s = t.px[(vv as usize).min(t.h - 1) * t.w + (u as usize).min(t.w - 1)].to_array();
@@ -148,4 +151,15 @@ fn frame_cost() {
     let t = std::time::Instant::now();
     for _ in 0..20 { app.ext.host.tick_now("agents/main"); app.ext.host.render("agents/main", &HashMap::new()); }
     println!("redesenho da extensão: {:.2} ms", t.elapsed().as_secs_f64() * 50.0);
+}
+
+/// A tela pronta em pontos de imagem, com as letras de `font` e a escala `ppp`.
+pub(crate) fn raster_fonts(prims: &[egui::ClippedPrimitive], font: epaint::FontImage, ppp: f32, w: usize, h: usize) -> Vec<u8> {
+    let texs = HashMap::from([(TextureId::default(), Tex { w: font.size[0], h: font.size[1], px: font.srgba_pixels(None).collect() })]);
+    let scaled: Vec<_> = prims.iter().cloned().map(|mut p| {
+        p.clip_rect = Rect::from_min_max((p.clip_rect.min.to_vec2() * ppp).to_pos2(), (p.clip_rect.max.to_vec2() * ppp).to_pos2());
+        if let epaint::Primitive::Mesh(m) = &mut p.primitive { for v in &mut m.vertices { v.pos = (v.pos.to_vec2() * ppp).to_pos2(); } }
+        p
+    }).collect();
+    raster(&scaled, &texs, w, h)
 }

@@ -158,7 +158,7 @@ fn typed_text_reaches_the_server_before_the_definition_request() {
     assert!(f.rig.pump(10.0, |a| a.docs[i].opened));
     f.rig.app.docs[i].text.push_str("// x\n");
     f.rig.app.docs[i].touch();
-    f.rig.app.definition_at(0);
+    f.rig.app.definition_at((0, 0));
     assert!(f.rig.pump(10.0, |a| !a.lsp_x.busy()));
     assert_eq!(f.cursor().1 .0, 1, "o servidor viu a edição antes do pedido");
 }

@@ -107,16 +107,14 @@ impl App {
     }
 
     fn selection(&self, d: &Doc) -> String {
-        let r = eframe::egui::TextEdit::load_state(&self.ctx, crate::editor::text_id(d)).and_then(|s| s.cursor.char_range());
-        let Some(r) = r else { return String::new() };
-        let (a, b) = (r.primary.index.min(r.secondary.index), r.primary.index.max(r.secondary.index));
-        d.text.chars().skip(a).take((b - a).min(MAX_SELECTION)).collect()
+        let (a, b) = d.field.sel.sorted();
+        d.text.slice(a, b).chars().take(MAX_SELECTION).collect()
     }
 
     fn remote_state(&self) -> Value {
         let files: Vec<Value> = self.docs.iter().map(|d| { let (e, w) = d.counts(); json!({ "path": d.path, "errors": e, "warnings": w, "unsaved": d.dirty }) }).collect();
         let active = self.docs.get(self.active).map(|d| json!({ "path": d.path, "language": lang::detect(&d.path).map(|l| l.name), "line": d.cursor.0 + 1, "column": d.cursor.1 + 1,
-            "line_text": crate::doc::line_text(&d.text, d.cursor.0).chars().take(1000).collect::<String>(), "selection": self.selection(d) }));
+            "line_text": d.text.line(d.cursor.0).chars().take(1000).collect::<String>(), "selection": self.selection(d) }));
         let m = machine::now();
         json!({ "folder": self.root, "active_file": active, "showing": self.ext_front(), "open_files": files, "theme": self.theme.id, "status": self.status,
             "machine": { "cpu_percent": m.cpu.map(f32::round), "cpu_celsius": m.temp.map(f32::round), "memory_free_mb": m.memory.map(|x| x.0 >> 20), "memory_total_mb": m.memory.map(|x| x.1 >> 20) } })

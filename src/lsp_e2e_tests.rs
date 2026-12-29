@@ -2,7 +2,6 @@
 //! Cada um abre um projeto pequeno no App de verdade, sem janela, e dá Ctrl+clique com o ponteiro sintético.
 //! Rodar um de cada vez: `cargo test lsp_e2e_tests::rust -- --ignored --nocapture`.
 use crate::app::{App, Modal};
-use crate::doc;
 use eframe::egui::{self, Event, Modifiers, PointerButton, Pos2};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -135,7 +134,7 @@ fn run(lang: &str, files: &[(&str, &str)], cases: &[Case]) {
         if !ok { bad += 1; }
         let modal = match &rig.app.modal { Some(Modal::Confirm { msg, .. }) | Some(Modal::Error(msg)) => msg.replace('\n', " "), _ => String::new() };
         let at = d.path.ends_with(".java") || d.cursor != (0, 0);
-        let line_txt = if moved(&rig.app) && at { doc::line_text(&d.text, d.cursor.0).trim().chars().take(70).collect() } else { String::new() };
+        let line_txt = if moved(&rig.app) && at { d.text.line(d.cursor.0).trim().chars().take(70).collect() } else { String::new() };
         println!("E2E {lang} [{}] {} em {:.1}s -> {got} | linha={line_txt:?} status={:?} modal={modal:?}",
             c.name, if c.to.is_none() { "INFO" } else if ok { "OK" } else { "FALHOU" }, t0.elapsed().as_secs_f32(), rig.app.status);
     }

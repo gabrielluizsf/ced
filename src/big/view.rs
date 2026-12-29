@@ -15,7 +15,7 @@ const FOOT: f32 = 26.0;
 /// Páginas guardadas na memória.
 const KEEP: usize = 6;
 /// Até aqui vale oferecer a edição, que carrega o arquivo inteiro.
-const EDIT_MAX: u64 = 32 << 20;
+const EDIT_MAX: u64 = 64 << 20;
 const HEAD: u64 = 64 << 10;
 
 struct Page { rows: Vec<Row>, theme: u64, used: u64 }
