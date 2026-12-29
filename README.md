@@ -132,3 +132,7 @@ Claude writes it, checks it and hands it to Ced, which shows the permissions for
 - **Any encoding opens:** UTF-8, UTF-16, Windows-1252, Shift_JIS and others are detected, and saving keeps the same one. If you type a character that does not exist in it, the file moves to UTF-8 and Ced tells you. Binaries open byte by byte; opening and saving without editing never changes a byte.
 - **Saving is atomic:** an interrupted save never corrupts the file. Symbolic links are followed and permissions are preserved. For a read-only file, Ced asks whether to write anyway.
 - **Language servers:** when one is missing, Ced offers to install it for your user, on Linux (`~/.local`) and Windows (`%LOCALAPPDATA%\ced`), without sudo or administrator rights.
+
+## License
+
+Ced is released under the [MIT license](LICENSE). The libraries it uses and their licenses are listed in Settings, under Licenses.

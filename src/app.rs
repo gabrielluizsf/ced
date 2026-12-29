@@ -148,6 +148,7 @@ pub struct App {
     pub popup_rect: Option<egui::Rect>,
     pub last_cursor_pos: Option<Pos2>,
     pub capturing: Option<String>,
+    pub licenses: crate::licenses::view::LicensesState,
     pub key_msg: String,
     pub icon_phase_t0: Instant,
     // infraestrutura
@@ -182,7 +183,7 @@ impl App {
             servers: HashMap::new(), server_keys: HashMap::new(), lsp_failed: HashSet::new(), lsp_x: Default::default(), next_server: 1, lsp_rx, lsp_tx, reqs: HashMap::new(),
             layout: Layout::new(), panes: HashMap::new(), active_term: 1, term_visible: false, term_height: 260.0, drag_term: None,
             modal: None, search: SearchState::default(), popup: None, comp: None, hover_track: None, popup_rect: None, last_cursor_pos: None,
-            capturing: None, key_msg: String::new(), icon_phase_t0: Instant::now(),
+            licenses: crate::licenses::view::LicensesState::new(), capturing: None, key_msg: String::new(), icon_phase_t0: Instant::now(),
             tx, rx, wake, focus_prev: true, allow_close: false, need_title: true, ext: crate::ext_ui::ExtState::new(),
         };
         // tradutor offline para extensões escritas em outros idiomas

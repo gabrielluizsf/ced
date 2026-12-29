@@ -3,6 +3,7 @@ name = "ced"
 version = "0.1.0"
 edition = "2021"
 description = "Ced: editor de código com LSP, terminal e temas"
+license = "MIT"
 rust-version = "1.98"
 
 [dependencies]

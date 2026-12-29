@@ -277,15 +277,14 @@ impl App {
                     if theme_swatch(ui, th, th.id == self.theme.id).clicked() { self.set_theme(th.id); }
                 }
             });
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(tr("SHORTCUTS")).size(11.0).color(t.c_dim()));
-                if ui.small_button(tr("Restore all")).clicked() { self.keys.reset_all(); self.save_settings(); self.key_msg = tr("Shortcuts restored.").into(); }
-            });
-            if !self.key_msg.is_empty() { ui.label(RichText::new(&self.key_msg).size(12.0).color(t.c_accent2())); }
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 self.ext_settings_section(ui);
                 ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(tr("SHORTCUTS")).size(11.0).color(t.c_dim()));
+                    if ui.small_button(tr("Restore all")).clicked() { self.keys.reset_all(); self.save_settings(); self.key_msg = tr("Shortcuts restored.").into(); }
+                });
+                if !self.key_msg.is_empty() { ui.label(RichText::new(&self.key_msg).size(12.0).color(t.c_accent2())); }
                 egui::Grid::new("keys").num_columns(3).spacing([12.0, 8.0]).striped(true).show(ui, |ui| {
                     for c in keymap::CMDS.iter() {
                         ui.vertical(|ui| { ui.set_width(330.0); ui.label(RichText::new(tr(c.label)).strong()); ui.label(RichText::new(tr(c.desc)).size(11.0).color(t.c_dim())); });
@@ -302,8 +301,10 @@ impl App {
                         ui.end_row();
                     }
                 });
+                self.licenses_section(ui);
             });
         });
+        let esc = !self.license_popup(ctx, esc) && esc;
         if !open || (esc && self.capturing.is_none()) { self.capturing = None; *after = After::Close; }
     }
 }
