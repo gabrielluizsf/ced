@@ -24,7 +24,11 @@ pub struct Permissions {
     pub agents: bool,
     /// Também continua as conversas deles num terminal e organiza as tarefas.
     pub agents_manage: bool,
+    /// Extensões de nome de arquivo (`opens`) que o painel abre no lugar do editor.
+    pub opens: BTreeSet<String>,
 }
+
+const MAX_OPENS: usize = 10;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Manifest {
@@ -71,7 +75,9 @@ impl Permissions {
     /// Se o arquivo for editado depois para pedir mais, a chave muda e a extensão deixa de carregar.
     pub fn key(&self) -> String {
         // `agents` só entra quando pedido: o consentimento já gravado das outras extensões continua valendo
-        format!("exec={};ws={};ui={};net={}{}",
+        // o mesmo vale para `opens`
+        let opens = if self.opens.is_empty() { String::new() } else { format!(";opens={}", self.opens.iter().cloned().collect::<Vec<_>>().join(",")) };
+        format!("exec={};ws={};ui={};net={}{}{opens}",
             self.exec.iter().cloned().collect::<Vec<_>>().join(","), self.workspace as u8,
             self.ui.iter().cloned().collect::<Vec<_>>().join(","), self.network as u8, if self.agents_manage { ";agents=2" } else if self.agents { ";agents=1" } else { "" })
     }
@@ -90,6 +96,10 @@ impl Permissions {
         if self.agents_manage { v.push(line(Risk::Warn, tr_mark("Continue the conversations of those agents in a terminal and organize their tasks, when you click"), &[])); }
         if self.workspace { v.push(line(Risk::Info, tr_mark("Know which project folder is open (programs run in it)"), &[])); }
         if self.allows_ui("panel") { v.push(line(Risk::Info, tr_mark("Create a button on the top bar that opens a panel (popup)"), &[])); }
+        if !self.opens.is_empty() {
+            let list = self.opens.iter().map(|e| format!("«.{e}»")).collect::<Vec<_>>().join(", ");
+            v.push(line(Risk::Info, tr_mark("Open {list} files in its panel instead of the editor"), &[("list", &list)]));
+        }
         if self.allows_ui("status") { v.push(line(Risk::Info, tr_mark("Write messages in the status bar"), &[])); }
         if self.allows_ui("theme") { v.push(line(Risk::Info, tr_mark("Add color themes to the theme list (you choose when to use them)"), &[])); }
         if self.allows_ui("language") { v.push(line(Risk::Warn, tr_mark("Add languages and words and switch the editor language: translated texts, including warnings and permission requests, may become the ones it provides"), &[])); }
@@ -107,6 +117,7 @@ impl Permissions {
         for p in self.ui.difference(&old.ui) { v.push(tr_args("change the interface: {part}", &[("part", p)])); }
         if self.agents && !old.agents { v.push(tr("read the AI agents").into()); }
         if self.agents_manage && !old.agents_manage { v.push(tr("continue the AI agents' work").into()); }
+        for e in self.opens.difference(&old.opens) { v.push(tr_args("open «.{ext}» files", &[("ext", e)])); }
         if self.workspace && !old.workspace { v.push(tr("see the project folder").into()); }
         if self.network && !old.network { v.push(tr("access the internet").into()); }
         v
@@ -167,6 +178,15 @@ pub fn parse(json: &str) -> Result<Manifest, String> {
             }
             other => return Err(tr_args("permissions: unknown «{name}» (this version of Ced does not understand it)", &[("name", &other)])),
         }
+    }
+    if let Some(o) = v.get("opens") {
+        let bad = || tr("extension.json: \"opens\" must be a list of up to 10 file name endings (a-z and 0-9, without the dot)").to_string();
+        let list = o.as_array().filter(|a| (1..=MAX_OPENS).contains(&a.len())).ok_or_else(bad)?;
+        for x in list {
+            let s = x.as_str().filter(|s| (1..=16).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())).ok_or_else(bad)?;
+            p.opens.insert(s.to_string());
+        }
+        if !p.allows_ui("panel") { return Err(tr("permissions: \"opens\" requires \"ui\": [\"panel\"]").into()); }
     }
     // quem executa programas precisa de uma pasta onde executar
     if !p.exec.is_empty() && !p.workspace { return Err(tr("permissions: \"exec\" requires \"workspace\": \"read\" (programs run in the project folder)").into()); }
@@ -244,6 +264,22 @@ mod tests {
         let mut d = c.clone();
         d.agents_manage = true;
         assert!(d.key() != c.key() && d.added_vs(&c).len() == 1, "ler não autoriza a continuar");
+    }
+
+    #[test]
+    fn opens_is_validated_shown_and_keeps_old_keys() {
+        let with = |opens: &str, ui: &str| parse(&format!(r#"{{"id":"x","name":"x","opens":{opens},"permissions":{{"ui":{ui}}},"modifies":["a"]}}"#));
+        let p = with(r#"["db","sqlite3"]"#, r#"["panel"]"#).unwrap().permissions;
+        let old = parse(r#"{"id":"x","name":"x","permissions":{"ui":["panel"]},"modifies":["a"]}"#).unwrap().permissions;
+        assert_eq!(old.key(), "exec=;ws=0;ui=panel;net=0", "quem não usa mantém a chave antiga");
+        assert_eq!(p.key(), format!("{};opens=db,sqlite3", old.key()));
+        assert!(p.lines().iter().any(|l| l.text.contains("«.db», «.sqlite3»")));
+        assert_eq!(p.added_vs(&old), ["open «.db» files", "open «.sqlite3» files"]);
+        assert!(old.added_vs(&p).is_empty());
+        for bad in [r#"[]"#, r#""db""#, r#"[".db"]"#, r#"["DB"]"#, r#"["a/b"]"#, r#"[""]"#, r#"[1]"#, r#"["a","b","c","d","e","f","g","h","i","j","k"]"#] {
+            assert!(with(bad, r#"["panel"]"#).unwrap_err().contains("opens"), "{bad}");
+        }
+        assert!(with(r#"["db"]"#, "[]").unwrap_err().contains("panel"));
     }
 
     #[test]

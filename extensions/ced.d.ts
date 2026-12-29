@@ -39,6 +39,11 @@ interface PanelDef {
   actions?: { [name: string]: (payload: any) => unknown };
   onOpen?(): unknown;
   onClose?(): unknown;
+  /**
+   * O usuário abriu um arquivo com um dos nomes de `"opens"` (extension.json, ex.: `["db"]`; pede ui:"panel").
+   * O painel é aberto e recebe o caminho completo, no lugar do editor. Imagens e linguagens que o Ced conhece ficam no editor.
+   */
+  onFile?(path: string): unknown;
   onTick?(): unknown;
   /** Algo mudou nos arquivos do projeto. Padrão: chama `onTick`. */
   onFsChange?(): unknown;
@@ -149,8 +154,13 @@ interface Ced {
   tabs(items: TabItem[], active: string, action: string, opts?: { scroll?: boolean }): Node;
   scroll(children: Node[], height?: number | 'fill'): Node;
   code(text: string, height?: number): Node;
-  /** Área principal e um painel lateral que o usuário redimensiona (embaixo, se a janela for estreita). */
-  split(main: Node, side: Node, opts?: { width?: number }): Node;
+  /** Área principal e um painel lateral que o usuário redimensiona (embaixo, se a janela for estreita). `side`: de que lado fica (padrão: direita). */
+  split(main: Node, side: Node, opts?: { width?: number; side?: 'left' | 'right' }): Node;
+  /**
+   * Tabela de dados: cabeçalho fixo, rolagem nos dois eixos, só as linhas visíveis são desenhadas.
+   * `null` aparece como NULL; passar o mouse mostra a célula inteira; clicar copia. `height` padrão: 300.
+   */
+  table(id: string, opts: { columns: string[]; rows: (string | null)[][]; height?: number | 'fill' }): Node;
   /** Grafo com zoom e arrasto, no espaço disponível. `action` recebe `{ id }`; `edgeAction`, `{ from, to }`. */
   graph(id: string, opts: { nodes: GraphNode[]; edges?: GraphEdge[]; selected?: string; action?: string; edgeAction?: string }): Node;
   /** Uso e temperatura da CPU e memória livre. O Ced atualiza sozinho; a extensão não recebe os números. */

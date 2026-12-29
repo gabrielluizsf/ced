@@ -28,6 +28,12 @@ mod trans_cache;
 mod translator_tests;
 pub mod translator;
 mod machine_view;
+mod opens;
+#[cfg(test)]
+mod opens_tests;
+mod table;
+#[cfg(test)]
+mod table_tests;
 mod task_image;
 pub mod themes;
 #[cfg(test)]

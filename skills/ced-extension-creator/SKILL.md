@@ -58,6 +58,7 @@ Files next to this one:
 - `permissions` and `modifies` are required. `modifies` tells the user, in plain words, everything it changes.
 - `exec`: the exact programs, by name. It needs `"workspace": "read"`. `["*"]` shows a red warning: avoid it.
 - `ui`: `panel`, `status`, `theme`, `language`: only those used.
+- `"opens": ["db"]` (top level, needs ui `panel`, up to 10): clicking such a file opens your panel and calls `onFile(path)` instead of the editor.
 - `agents: "read"`: only to read what AI agents did on this computer; `"manage"` also continues their conversations.
 - `network: true`: declare it if a program it runs uses the internet.
 - `icon`: an SVG, 24x24, white lines (`stroke="#ffffff"`): Ced tints it with the theme.

@@ -113,6 +113,7 @@
     tabs: function (items, active, action, opts) { return o('tabs', { items: items, active: active, action: action }, opts); },
     scroll: function (children, height) { return height === 'fill' ? { t: 'scroll', children: children, fill: true } : { t: 'scroll', children: children, height: height || 300 }; },
     code: function (text, height) { return { t: 'code', text: String(text), height: height || 200 }; },
+    table: function (id, opts) { return o('table', { id: id }, opts); },
     split: function (main, side, opts) { return o('split', { children: [main, side] }, opts); },
     graph: function (id, opts) { return o('graph', { id: id }, opts); },
     taskImage: function (task, version, opts) { return o('taskImage', { task: task, version: version }, opts); },
@@ -133,6 +134,7 @@
     catch (e) { fail(e); return JSON.stringify({ t: 'text', text: translate('Error while drawing: {e}', { e: e }), style: 'err' }); }
   };
   g.__ced_open = function (id) { var p = panels[id]; if (p && p.onOpen) guard(function () { return p.onOpen(); }); };
+  g.__ced_file = function (id, path) { var p = panels[id]; if (p && p.onFile) guard(function () { return p.onFile(path); }); };
   g.__ced_close = function (id) { var p = panels[id]; if (p && p.onClose) guard(function () { return p.onClose(); }); };
   g.__ced_tick = function (id) { var p = panels[id]; if (p && p.onTick) guard(function () { return p.onTick(); }); };
   g.__ced_fs = function (id) { var p = panels[id]; if (p) { var f = p.onFsChange || p.onTick; if (f) guard(function () { return f.call(p); }); } };

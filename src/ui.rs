@@ -262,7 +262,7 @@ impl App {
                 TreeAct::Select(p) => self.tree_sel = Some(p),
                 TreeAct::Activate(p, is_dir) => {
                     self.tree_sel = Some(p.clone());
-                    if is_dir { if !self.expanded.remove(&p) { self.expanded.insert(p); } } else { self.open_doc(&p); self.focus = Focus::Editor; }
+                    if is_dir { if !self.expanded.remove(&p) { self.expanded.insert(p); } } else { self.open_doc(&p); if self.ext_front().is_none() { self.focus = Focus::Editor; } }
                 }
                 TreeAct::New(d) => self.tree_new(d),
                 TreeAct::Rename => self.tree_rename(),

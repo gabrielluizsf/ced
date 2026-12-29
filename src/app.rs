@@ -227,6 +227,8 @@ impl App {
         let i = match self.find_doc(path) {
             Some(i) => { self.ext.front = None; self.active = i; self.focus = Focus::Editor; self.docs[i].focus_editor = true; i }
             None => {
+                // um arquivo que uma extensão sabe mostrar vai para o painel dela
+                if pos.is_none() && self.ext_open_file(path) { return None; }
                 let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
                 if size > BIG_FILE && !big_ok && crate::image_file::kind(path).is_none() {
                     self.modal = Some(Modal::Confirm {

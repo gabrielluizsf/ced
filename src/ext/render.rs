@@ -289,11 +289,14 @@ fn split_widget(ui: &mut Ui, n: &Value, inputs: &mut HashMap<String, String>, t:
     let id = ui.id().with("split");
     let mut body = |ui: &mut Ui| { ui.set_min_size(ui.available_size()); ui.push_id("side", |ui| render(ui, side, inputs, t, out)); };
     if w >= 720.0 {
-        egui::SidePanel::right(id.with("r")).frame(frame).resizable(true).default_width(f(n, "width").unwrap_or(380.0)).width_range(280.0..=w * 0.65).show_inside(ui, &mut body);
+        let panel = if s(n, "side") == "left" { egui::SidePanel::left(id.with("l")) } else { egui::SidePanel::right(id.with("r")) };
+        panel.frame(frame).resizable(true).default_width(f(n, "width").unwrap_or(380.0)).width_range(280.0..=w * 0.65).show_inside(ui, &mut body);
     } else {
         egui::TopBottomPanel::bottom(id.with("b")).frame(frame).resizable(true).default_height(h * 0.5).height_range(80.0..=(h * 0.75).max(81.0)).show_inside(ui, &mut body);
     }
-    egui::CentralPanel::default().frame(egui::Frame::new()).show_inside(ui, |ui| { ui.push_id("main", |ui| render(ui, main, inputs, t, out)); });
+    // com o painel à esquerda, o conteúdo não encosta na divisória
+    let gap = if w >= 720.0 && s(n, "side") == "left" { 8 } else { 0 };
+    egui::CentralPanel::default().frame(egui::Frame::new().inner_margin(egui::Margin { left: gap, ..Default::default() })).show_inside(ui, |ui| { ui.push_id("main", |ui| render(ui, main, inputs, t, out)); });
 }
 
 /// Desenha `node` em `ui`. `inputs` guarda o texto dos campos (e o estado aberto/fechado das seções) entre quadros.
@@ -376,6 +379,7 @@ fn render_node(ui: &mut Ui, node: &Value, inputs: &mut HashMap<String, String>, 
                 ui.vertical(|ui| { for (i, c) in kids(node).iter().enumerate() { ui.push_id(i, |ui| render(ui, c, inputs, t, out)); } });
             });
         }
+        "table" => super::table::show(ui, node, t),
         "code" => {
             let h = f(node, "height").unwrap_or(200.0);
             egui::Frame::new().fill(mixc(t.bg, t.fg, 0.07)).corner_radius(6.0).inner_margin(8.0).show(ui, |ui| {
