@@ -1,0 +1,108 @@
+//! Ced — editor de código com LSP, terminal embutido e temas. 100% Rust: `cargo run` e pronto,
+//! sem GTK/VTE/GtkSourceView nem qualquer biblioteca gráfica de desenvolvimento.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod agents; mod app; mod binfile; mod dialogs; mod doc; mod editor; mod encoding; mod fsops; mod highlight; mod highlight_bg; mod i18n; mod icons; mod install; mod keymap; mod lang; mod lsp; mod lsp_install_win;
+mod lsp_java; mod lsp_launch; mod lsp_report; mod lsp_state; mod lsp_typescript; mod toolpath;
+mod ext; mod ext_tabs; mod image_file; mod image_view; mod remote; mod tasks;
+mod machine; mod ext_ui; mod md; mod orb; mod platform; mod search; mod settings; mod suites; mod svgicons; mod term_cells; mod term_layout; mod terminal; mod theme; mod translate; mod ui;
+mod titlebar; mod window_edges; mod theme_list; mod brand; mod tags; mod motion; mod resume; mod crisp; mod claude_skill;
+#[cfg(test)]
+mod claude_skill_tests;
+#[cfg(all(test, not(target_os = "macos")))]
+mod titlebar_tests;
+#[cfg(test)]
+mod ui_welcome_test;
+#[cfg(test)]
+mod shot_tests;
+#[cfg(all(test, unix))]
+mod remote_tests;
+#[cfg(test)]
+mod i18n_scan_test;
+#[cfg(test)]
+mod lsp_e2e_tests;
+#[cfg(all(test, unix))]
+mod terminal_typing_tests;
+#[cfg(all(test, unix))]
+mod lsp_state_tests;
+
+use eframe::egui;
+
+fn main() -> eframe::Result {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    // comandos de linha de comando (não abrem a janela)
+    if matches!(args.first().map(String::as_str), Some("--write-icon" | "--write-ico" | "--write-types" | "--mcp" | "--task" | "--extension" | "--install" | "--uninstall" | "--help" | "-h")) {
+        // o MCP conversa pela entrada e saída que recebeu
+        if args[0] != "--mcp" { attach_console(); }
+        std::process::exit(cli(&args));
+    }
+    platform::ensure_local_bin_in_path();
+    toolpath::start_login_path();
+    let settings = settings::Settings::load(&settings::default_file());
+    let start = args.first().cloned();
+
+    let theme = theme::theme_find(&settings.theme);
+    let icon = egui::IconData { rgba: orb::raster(128, 0.9, theme::theme_find("phosphor"), 8.0), width: 128, height: 128 };
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1280.0, 800.0]).with_min_inner_size([640.0, 400.0])
+            .with_title("ced").with_app_id("ced").with_icon(icon)
+            .with_decorations(titlebar::NATIVE_FRAME),
+        ..Default::default()
+    };
+    let _ = theme;
+    eframe::run_native("ced", options, Box::new(move |cc| {
+        egui_extras::install_image_loaders(&cc.egui_ctx); // carrega os ícones SVG embutidos
+        let mut app = app::App::new(cc.egui_ctx.clone(), settings);
+        app.load_extensions();
+        app.listen_agents();
+        if let Some(a) = start {
+            let p = std::path::PathBuf::from(&a);
+            if p.is_dir() { app.set_root(&p.to_string_lossy()); }
+            else if p.is_file() {
+                let full = settings::canonical(&p.to_string_lossy());
+                app.set_root(&platform::dir_name(&full));
+                app.open_doc(&full);
+            }
+        }
+        Ok(Box::new(app))
+    }))
+}
+
+/// No Windows o binário de release é "windows subsystem" (sem console): liga ao console de quem chamou para os comandos imprimirem.
+#[cfg(windows)]
+fn attach_console() {
+    extern "system" { fn AttachConsole(pid: u32) -> i32; }
+    unsafe { AttachConsole(0xFFFF_FFFF); } // ATTACH_PARENT_PROCESS
+}
+#[cfg(not(windows))]
+fn attach_console() {}
+
+fn cli(args: &[String]) -> i32 {
+    let report = |r: Result<install::Report, String>, ok: &str| match r {
+        Ok(r) => { for l in r.lines { println!("{l}"); } println!("{ok}"); 0 }
+        Err(e) => { eprintln!("error: {e}"); 1 }
+    };
+    match args[0].as_str() {
+        "--install" => report(install::install(), "Done: search for \"Ced\" in your system search."),
+        "--uninstall" => report(install::uninstall(), "Uninstalled."),
+        "--write-icon" | "--write-ico" => {
+            let Some(out) = args.get(1) else { eprintln!("usage: ced {} <file>", args[0]); return 2 };
+            let path = std::path::Path::new(out);
+            let r = if args[0] == "--write-ico" { orb::write_ico(path) } else { orb::write_icon(path) };
+            match r { Ok(()) => 0, Err(e) => { eprintln!("error: {e}"); 1 } }
+        }
+        "--mcp" => tasks::mcp::run(),
+        "--task" => match tasks::cli::run(&args[1..]) { Ok(()) => 0, Err(e) => { eprintln!("ced: {e}"); 1 } },
+        "--extension" => match ext::cli::run(&args[1..]) { Ok(s) => { println!("{s}"); 0 } Err(e) => { eprintln!("{e}"); 1 } },
+        "--write-types" => {
+            // tipos da API de extensões (para o autor ter autocompletar no editor)
+            let out = args.get(1).map(String::as_str).unwrap_or("ced.d.ts");
+            match fsops::write_text(std::path::Path::new(out), ext::bundled::TYPES) { Ok(()) => { println!("written: {out}"); 0 } Err(e) => { eprintln!("error: {e}"); 1 } }
+        }
+        _ => {
+            println!("ced --write-types [file] writes ced.d.ts (extension API types)\nced --extension check|install FOLDER   checks an extension or offers it for installation\nced --mcp                MCP server: lets AI agents show their tasks and use the editor\nced --task ...           the same task steps, for scripts\nced [FOLDER|FILE]        opens the editor\nced --install            adds Ced to the system search/menu (no sudo/admin)\nced --uninstall          removes that entry\nced --write-icon <png>   writes the icon (128x128 PNG)\nced --write-ico <ico>    writes the icon (Windows .ico)");
+            0
+        }
+    }
+}
