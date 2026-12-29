@@ -1,0 +1,134 @@
+# Ced
+
+**The code editor you make your own.**
+
+`Customizable` · `TypeScript extensions` · `AI controllable`
+
+
+A code editor for Linux and Windows, with **LSP**, an **embedded terminal**, a file tree, quick search, Markdown preview, 7 themes (and more from extensions) and **TypeScript extensions**.
+
+## Build and run
+
+```sh
+cargo run --release            # opens the editor
+cargo run --release -- ./my-project   # opens a folder (or a file) right away
+```
+
+### Install (shows up in the system search)
+
+```sh
+make install        # Linux and Windows, no sudo/administrator
+make uninstall
+```
+
+Without `make`: `cargo run --release -- --install` (and `-- --uninstall`).
+
+- **Linux:** binary in `~/.local/bin`, icon and `ced.desktop` in `~/.local/share` (change it with `make install PREFIX=/other/place`). Make sure `~/.local/bin` is in your `PATH`.
+- **Windows:** binary in `%LOCALAPPDATA%\Programs\Ced` and a **Ced** shortcut in the Start Menu, which is what makes it show up in Windows search. On Windows, `make` comes from Git for Windows/MSYS2 (`make`) or `choco install make`.
+
+The installation is done by `ced --install` itself, so the Makefile is the same on both systems.
+
+### Agents
+
+The robot button opens a tab, next to your files, with a live graph of the AI agents on this computer: **Claude Code**, **Codex** and **OpenCode**, one tab each, and one tab per project inside them.
+
+- Each card is an agent; the lines show who created whom and how many messages they exchanged. What is working glows.
+- Click a card to see what it is running now, its commands with their output, and its messages. Click a line to read that conversation.
+- CPU usage, CPU temperature and free memory stay at the top of the tab and, while you are in your files, in the status bar (Linux).
+- Drag to move, scroll to zoom, close it like any file (`Ctrl+W`, middle click or the ×).
+- **Continue** reopens a closed conversation in a Ced terminal, from where it stopped. Work that is finished leaves the list by itself, so nobody repeats it.
+- Tasks the agents report show up as a timeline, with the estimate of each step (learned per project) and the latest picture, in three tabs: Open, Finished and Rejected.
+- It only reads the records those programs already keep, and only while the tab is open. Nothing is sent anywhere.
+
+### Let the agents use Ced (MCP)
+
+`ced --mcp` is an MCP server. With it the agents report their tasks in the Agents panel (Ced opens by itself when a task begins) and can see and drive the editor: open files and pictures, read the selection and the problems, search, change the theme, run the file or the tests.
+
+```sh
+claude mcp add --scope user ced -- ced --mcp
+opencode mcp add ced --global -- ced --mcp
+codex mcp add ced -- ced --mcp
+```
+
+Codex does not pass the screen to its servers; add `env_vars = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR"]` under `[mcp_servers.ced]` in `~/.codex/config.toml` so that Ced can open by itself.
+
+- It talks to the open Ced through a folder only your user can read; there is no network port.
+- An agent never types in a busy terminal: it cannot answer a permission prompt for you nor interrupt another agent.
+- In scripts: `ced --task step ID N running`.
+
+### Pictures
+
+PNG, JPEG, WebP, GIF (first frame), BMP, ICO, TGA and SVG open in a tab: scroll to zoom, drag to move, double click to fit, arrow keys for the next one in the folder. A picture that changes on disk reloads by itself.
+
+### Security: permissions
+
+Every extension declares what it needs in `extension.json`; whatever is not declared it **cannot do** (the engine blocks it, it is not just a warning):
+
+```json
+{
+  "id": "my-ext", "name": "My extension", "version": "1.0.0", "author": "me",
+  "main": "index.ts", "icon": "icon.svg",
+  "permissions": {
+    "exec": ["git"],            // programs it may run (no shell). ["*"] = any program (red warning)
+    "workspace": "read",        // sees the project folder (programs run in it)
+    "ui": ["panel", "status"],  // parts of the app it changes: button+panel, status bar ("theme": themes, "language": languages)
+    "agents": "read",           // reads what the AI agents on this computer did; "manage" also continues their conversations
+    "network": false            // declares internet use (informational)
+  },
+  "modifies": ["Adds button X to the bar", "Runs git in the project folder"]
+}
+```
+
+- `permissions` and `modifies` are **required**; an unknown permission makes the installation fail.
+- Ced stores what you accepted (`extensions.json`). If the installed file starts asking for **more** than what was accepted, the extension is **blocked** until you reinstall and review it.
+- On an update, the screen shows what changed ("now it also wants to run «curl»").
+- Limits: only text files from the repository root (`.ts .js .json .svg .md .txt`), up to 1 MiB each and 5 MiB in total; dangerous paths (`..`, absolute) and symbolic links are rejected; each program runs without a shell, with a time limit (120 s) and an output limit (2 MiB); infinite loops are interrupted.
+- The network access of an external program cannot be filtered: whoever gets `exec` for `git` can do whatever `git` can. That is why Ced shows the permission first. **Only install from people you trust.**
+
+### A theme as an extension
+
+A theme needs no code: a repository with just this `extension.json` adds it to the theme list. Install it from the link, like any other extension.
+
+```json
+{
+  "id": "sunset", "name": "Sunset", "version": "1.0.0", "author": "me",
+  "permissions": { "ui": ["theme"] },
+  "modifies": ["Adds the Sunset theme"],
+  "themes": [{
+    "id": "sunset", "name": "Sunset",
+    "colors": {
+      "background": "#1a1020", "panel": "#24162c", "text": "#ffe9dc", "dim": "#a07f95",
+      "accent": "#ff8a5c", "accent2": "#ffc857", "error": "#ff5c7a", "warning": "#ffd166",
+      "keyword": "#ff8a5c", "string": "#ffc857", "number": "#f78fb3",
+      "comment": "#80627a", "type": "#c39bff", "function": "#ffb38a"
+    }
+  }]
+}
+```
+
+- Up to 20 themes per extension, light or dark. The last six colors (syntax) are optional.
+- Text that cannot be read over the background is refused, with the name of the color.
+- If you remove the extension, Ced goes back to the first theme.
+
+### Create an extension with Claude Code
+
+`ced --install` also adds the **ced-extension-creator** skill to Claude Code (in `~/.claude/skills`). Just ask, in any project:
+
+> make a Ced extension that lists my open pull requests
+
+Claude writes it, checks it and hands it to Ced, which shows the permissions for you to accept. `ced --uninstall` removes the skill; if you edited it, it stays.
+
+### Writing an extension
+
+`ced --extension check FOLDER` finds mistakes without installing, and `ced --extension install FOLDER` opens the review screen. In Settings you can also paste the folder's path instead of a link.
+
+
+`ced --write-types ced.d.ts` writes the API types (`ced.exec`, `ced.ui.registerPanel`, UI builders such as `ced.item`, `ced.section`, `ced.ibtn`…) so you get autocompletion. TypeScript runs inside Ced itself: there is nothing else to install. Real examples live in `extensions/git` and `extensions/docker`. Installed extensions are kept in `~/.config/ced/extensions/` (Linux) or `%APPDATA%\ced\extensions\` (Windows).
+
+## Files and highlighting
+
+- **Highlighting for every supported language**, with dedicated grammars for Zig, TypeScript and TSX/JSX, plus TOML, Dockerfile and others (the `bat` set, through `two-face`).
+- **Large files are colored too.** Above 128 KB, highlighting runs in the background and each edit only redoes the part that changed. Above 8 MB, Ced tells you how much memory the file may take and asks before opening it.
+- **Any encoding opens:** UTF-8, UTF-16, Windows-1252, Shift_JIS and others are detected, and saving keeps the same one. If you type a character that does not exist in it, the file moves to UTF-8 and Ced tells you. Binaries open byte by byte; opening and saving without editing never changes a byte.
+- **Saving is atomic:** an interrupted save never corrupts the file. Symbolic links are followed and permissions are preserved. For a read-only file, Ced asks whether to write anyway.
+- **Language servers:** when one is missing, Ced offers to install it for your user, on Linux (`~/.local`) and Windows (`%LOCALAPPDATA%\ced`), without sudo or administrator rights.
