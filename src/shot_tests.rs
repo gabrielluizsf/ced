@@ -79,10 +79,16 @@ fn shot() {
         // o uso da CPU precisa de duas leituras
         if i == 30 { std::thread::sleep(crate::machine::FIRST); }
         if i == 4 { if let Ok(p) = std::env::var("CED_SHOT_DOC") { app.open_doc(&p); } }
+        if i == 4 { if let Ok(l) = std::env::var("CED_SHOT_SETTINGS") { app.modal = Some(crate::app::Modal::Settings); app.ext.link = l; } }
+        if i == 6 { if let Ok(n) = std::env::var("CED_SHOT_LICENSE") { app.licenses.open = true; app.licenses.chosen = n.parse().ok(); } }
         // imagens carregam fora da interface
         if (20..30).contains(&i) { std::thread::sleep(std::time::Duration::from_millis(40)); }
         if i == 4 { for (a, p) in &actions { app.ext.host.event("agents/main", a, p, &HashMap::new()); } }
-        let input = egui::RawInput { time: Some(i as f64 * 0.033), screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(w as f32, h as f32))), ..Default::default() };
+        // CED_SHOT_SCROLL: rola até o fim o que está no centro da tela
+        let events = if (8..14).contains(&i) && std::env::var_os("CED_SHOT_SCROLL").is_some() {
+            vec![egui::Event::PointerMoved(Pos2::new(w as f32 / 2.0, h as f32 / 2.0)), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, -4000.0), modifiers: Default::default() }]
+        } else { vec![] };
+        let input = egui::RawInput { time: Some(i as f64 * 0.033), events, screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(w as f32, h as f32))), ..Default::default() };
         let t = std::time::Instant::now();
         let o = ctx.run(input, |ctx| app.update(ctx, &mut frame));
         let prims = ctx.tessellate(o.shapes, 1.0);

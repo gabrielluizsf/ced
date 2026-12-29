@@ -6,9 +6,9 @@ use crate::ext::manifest::Risk;
 use crate::ext::registry::{self, Registry};
 use crate::ext::render::{self, UiEvent};
 use crate::ext::translator::both;
-use crate::ext::{ExtHost, Out, State};
+use crate::ext::{ExtHost, Out};
 use crate::i18n::{tr, tr_args};
-use crate::theme::{col, mixc, with_alpha};
+use crate::theme::mixc;
 use eframe::egui::{self, Align2, Color32, Key, RichText, Sense, Vec2};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -26,6 +26,8 @@ pub struct ExtState {
     pub link: String,
     pub fetching: bool,
     pub msg: String,
+    /// O aviso é de algo que deu errado.
+    pub bad: bool,
     fs_at: Option<Instant>,
     /// Painel em aba que está à frente dos arquivos.
     pub front: Option<String>,
@@ -34,8 +36,11 @@ pub struct ExtState {
 impl ExtState {
     pub fn new() -> ExtState {
         ExtState { host: ExtHost::new(), reg: Registry::load(&registry::registry_file()), inputs: HashMap::new(), confirm: None, review: None,
-            link: String::new(), fetching: false, msg: String::new(), fs_at: None, front: None }
+            link: String::new(), fetching: false, msg: String::new(), bad: false, fs_at: None, front: None }
     }
+
+    /// Aviso junto do campo de instalar.
+    pub fn note(&mut self, bad: bool, msg: String) { self.bad = bad; self.msg = msg; }
 }
 
 impl App {
@@ -110,11 +115,10 @@ impl App {
     pub fn ext_fetch(&mut self) {
         let link = self.ext.link.trim().to_string();
         if link.is_empty() || self.ext.fetching { return; }
-        let local = std::path::PathBuf::from(link.strip_prefix("~/").map_or(link.clone(), |r| crate::platform::home_dir().join(r).to_string_lossy().into_owned()));
-        if local.is_absolute() { self.ext_fetched(install::package_from_dir(&local)); return; }
-        if let Err(e) = install::parse_link(&link) { self.ext.msg = e; return; }
+        if let Some(local) = crate::ext_settings::local_folder(&link) { self.ext_fetched(install::package_from_dir(&local)); return; }
+        if let Err(e) = install::parse_link(&link) { self.ext.note(true, e); return; }
         self.ext.fetching = true;
-        self.ext.msg = tr("Downloading…").into();
+        self.ext.note(false, tr("Downloading…").into());
         let (tx, wake) = (self.tx.clone(), self.wake.clone());
         std::thread::spawn(move || { let _ = tx.send(Msg::ExtFetched(install::fetch(&link))); wake(); });
     }
@@ -122,11 +126,11 @@ impl App {
     pub fn ext_fetched(&mut self, r: Result<Package, String>) {
         self.ext.fetching = false;
         match r {
-            Err(e) => self.ext.msg = e,
+            Err(e) => self.ext.note(true, e),
             Ok(pkg) => {
                 let id = pkg.manifest.id.clone();
                 if crate::ext::bundled::EXTENSIONS.iter().any(|b| b.id == id) {
-                    self.ext.msg = tr_args("«{id}» is a built-in extension and cannot be replaced.", &[("id", &id)]); return;
+                    self.ext.note(true, tr_args("«{id}» is a built-in extension and cannot be replaced.", &[("id", &id)])); return;
                 }
                 // textos do manifesto na tela de consentimento (antes de instalar)
                 let mut texts = crate::ext::literals::Literals::default();
@@ -135,7 +139,7 @@ impl App {
                 let previous = self.ext.reg.get(&id).and_then(|g| {
                     self.ext.host.infos().into_iter().find(|i| i.manifest.id == id && g.perms == i.manifest.permissions.key()).map(|i| i.manifest.permissions)
                 });
-                self.ext.msg.clear();
+                self.ext.note(false, String::new());
                 self.ext.review = Some(Review { pkg, previous });
             }
         }
@@ -145,15 +149,15 @@ impl App {
         let Some(r) = self.ext.review.take() else { return };
         let name = r.pkg.manifest.name.clone();
         match install::commit(&r.pkg, &mut self.ext.reg, &registry::extensions_dir()) {
-            Ok(()) => { self.ext.link.clear(); self.load_extensions(); self.ext.msg = tr_args("«{name}» installed.", &[("name", &name)]); }
-            Err(e) => self.ext.msg = tr_args("Failed to install: {e}", &[("e", &e)]),
+            Ok(()) => { self.ext.link.clear(); self.load_extensions(); self.ext.note(false, tr_args("«{name}» installed.", &[("name", &name)])); }
+            Err(e) => self.ext.note(true, tr_args("Failed to install: {e}", &[("e", &e)])),
         }
     }
 
-    fn ext_uninstall(&mut self, id: &str) {
+    pub fn ext_uninstall(&mut self, id: &str) {
         match install::uninstall(id, &mut self.ext.reg, &registry::extensions_dir()) {
-            Ok(()) => { self.load_extensions(); self.ext.msg = tr_args("«{id}» removed.", &[("id", &id)]); }
-            Err(e) => self.ext.msg = tr_args("Failed to remove: {e}", &[("e", &e)]),
+            Ok(()) => { self.load_extensions(); self.ext.note(false, tr_args("«{id}» removed.", &[("id", &id)])); }
+            Err(e) => self.ext.note(true, tr_args("Failed to remove: {e}", &[("e", &e)])),
         }
     }
 
@@ -296,61 +300,8 @@ impl App {
         if ctx.input(|i| i.key_pressed(Key::Escape)) { decision = Some(false); }
         match decision {
             Some(true) => self.ext_install_accepted(),
-            Some(false) => { self.ext.review = None; self.ext.msg = tr("Installation refused: nothing was written.").into(); }
+            Some(false) => { self.ext.review = None; self.ext.note(false, tr("Installation refused: nothing was written.").into()); }
             None => {}
         }
-    }
-
-    // ---------------- lista em Ajustes ----------------
-    pub fn ext_settings_section(&mut self, ui: &mut egui::Ui) {
-        let t = self.theme;
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(tr("EXTENSIONS")).size(11.0).color(t.c_dim()));
-            if ui.small_button(tr("Reload")).clicked() { self.load_extensions(); }
-            if ui.small_button(tr("Open folder")).clicked() {
-                let d = registry::extensions_dir();
-                let _ = crate::fsops::ensure_dir(&d);
-                crate::platform::open_external(&d.to_string_lossy());
-            }
-        });
-        ui.horizontal(|ui| {
-            let r = ui.add(egui::TextEdit::singleline(&mut self.ext.link).hint_text(tr("Repository link (github.com, gitlab.com, codeberg.org…) or a folder")).desired_width(430.0));
-            let go = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            if ui.add_enabled(!self.ext.fetching && !self.ext.link.trim().is_empty(), egui::Button::new(tr("Install"))).clicked() || go { self.ext_fetch(); }
-        });
-        if !self.ext.msg.is_empty() { ui.label(RichText::new(&self.ext.msg).size(12.0).color(t.c_accent2())); }
-        let mut remove = None;
-        for i in self.ext.host.infos() {
-            let shown = |text: &str| if i.bundled { tr(text).to_string() } else { self.ext.host.translator.borrow_mut().shown(&i.manifest.id, text) };
-            let (name, description) = (shown(&i.manifest.name), shown(&i.manifest.description));
-            egui::Frame::new().fill(mixc(t.bg, t.fg, 0.04)).corner_radius(6.0).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(&name).strong());
-                    ui.label(RichText::new(format!("v{}", i.manifest.version)).size(11.0).color(t.c_dim()));
-                    let (txt, c) = match &i.state {
-                        State::Active => (if i.bundled { tr("built-in").to_string() } else { tr("active").to_string() }, col(t.str_)),
-                        State::Failed(e) => (tr_args("error: {e}", &[("e", &e)]), t.c_err()),
-                        State::Blocked(e) => (tr_args("blocked: {e}", &[("e", &tr(e))]), t.c_warn()),
-                    };
-                    ui.label(RichText::new(txt).size(11.5).color(c));
-                    if !i.bundled {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button(tr("Remove")).clicked() { remove = Some(i.manifest.id.clone()); }
-                        });
-                    }
-                });
-                if !i.manifest.description.is_empty() {
-                    ui.label(RichText::new(&description).size(11.5).color(t.c_dim()));
-                }
-                for l in i.manifest.permissions.lines() {
-                    let c = match l.risk { Risk::Danger => t.c_err(), Risk::Warn => t.c_warn(), Risk::Info => t.c_dim() };
-                    ui.label(RichText::new(format!("   {}", both(&l.text, &l.original))).size(11.0).color(c));
-                }
-                if let Some(g) = self.ext.reg.get(&i.manifest.id) { ui.label(RichText::new(tr_args("   source: {source}", &[("source", &g.source)])).size(11.0).color(with_alpha(t.c_dim(), 0.9))); }
-            });
-        }
-        if let Some(id) = remove { self.ext_uninstall(&id); }
     }
 }

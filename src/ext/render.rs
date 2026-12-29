@@ -33,7 +33,7 @@ fn hex(c: Color32) -> String { format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b(
 fn payload_of(n: &Value) -> Value { n.get("payload").cloned().unwrap_or(Value::Null) }
 
 // ---------------- ícones ----------------
-pub(super) fn paint_icon(ui: &Ui, center: egui::Pos2, name: &str, tint: Color32, size: f32) {
+pub fn paint_icon(ui: &Ui, center: egui::Pos2, name: &str, tint: Color32, size: f32) {
     if let Some(svg) = super::icons::svg(name) {
         crate::crisp::icon(ui, &format!("ced-ext-icon/{name}"), svg.as_bytes(), tint, center, size);
     }
