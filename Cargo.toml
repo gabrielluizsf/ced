@@ -27,7 +27,7 @@ resvg = { version = "0.37", default-features = false }
 # Observação de arquivos (árvore e recarga de documentos)
 notify = "7"
 # Gerenciamento de arquivos
-rfs_br = "1.3.0"
+rfs_br = "1.3.1"
 serde_json = "1"
 # Extensões em TypeScript: Oxc converte TS -> JS e Boa (motor JS em Rust puro) executa
 boa_engine = { version = "0.22", default-features = false, features = ["float16", "xsum"] }
