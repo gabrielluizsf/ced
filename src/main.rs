@@ -8,6 +8,8 @@ mod ext; mod ext_live;
 mod ext_open_file; mod file_icons; mod ext_tabs; mod image_file; mod image_view; mod remote; mod remote_panel; mod remote_screen; mod remote_term; mod tasks;
 mod machine; mod ext_ui; mod ext_manager; mod licenses; mod md; mod md_table; mod orb; mod platform; mod search; mod settings; mod suites; mod svgicons; mod term_cells; mod term_layout; mod terminal; mod theme; mod translate; mod ui;
 mod titlebar; mod window_edges; mod fullscreen; mod theme_list; mod brand; mod tags; mod own; mod motion; mod resume; mod crisp; mod claude_skill;
+#[cfg(windows)]
+mod dll_search;
 #[cfg(test)]
 mod md_table_tests;
 #[cfg(test)]
@@ -32,6 +34,8 @@ mod lsp_state_tests;
 use eframe::egui;
 
 fn main() -> eframe::Result {
+    #[cfg(windows)]
+    dll_search::harden();
     let args: Vec<String> = std::env::args().skip(1).collect();
     // comandos de linha de comando (não abrem a janela)
     if matches!(args.first().map(String::as_str), Some("--write-icon" | "--write-ico" | "--write-types" | "--mcp" | "--task" | "--extension" | "--install" | "--uninstall" | "--help" | "-h")) {
