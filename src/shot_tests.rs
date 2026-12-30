@@ -81,7 +81,7 @@ fn shot() {
     for i in 0..40 {
         // o uso da CPU precisa de duas leituras
         if i == 30 { std::thread::sleep(crate::machine::FIRST); }
-        if i == 4 { if let Ok(p) = std::env::var("CED_SHOT_DOC") { app.open_doc(&p); } }
+        if i == 4 { if let Ok(p) = std::env::var("CED_SHOT_DOC") { app.open_doc(&p); if std::env::var_os("CED_SHOT_PREVIEW").is_some() { if let Some(d) = app.cur_doc() { d.preview = true; } } } }
         if i == 4 { if let Ok(l) = std::env::var("CED_SHOT_SETTINGS") { app.modal = Some(crate::app::Modal::Settings); app.ext.link = l; } }
         // CED_SHOT_EXT: abre o painel; CED_SHOT_PICK: extensão escolhida na tela delas
         if i == 4 { if let Ok(k) = std::env::var("CED_SHOT_EXT") { app.ext_open(&k); app.ext.view.picked = std::env::var("CED_SHOT_PICK").ok().map(|id| (id.clone(), crate::ext::bundled::EXTENSIONS.iter().any(|b| b.id == id))); } }

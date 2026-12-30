@@ -174,6 +174,7 @@ pub fn quote_path_for_cd(dir: &str) -> String {
 
 impl App {
     pub fn new(ctx: egui::Context, settings: Settings) -> App {
+        crate::fonts::install(&ctx);
         let keys = Keymap::new(settings.keys.clone());
         let theme = theme_find(&settings.theme);
         theme.apply(&ctx);

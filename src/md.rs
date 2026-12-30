@@ -166,7 +166,7 @@ fn rich(s: &Span, v: &View, size: f32, color: Color32) -> RichText {
     r
 }
 
-fn spans_ui(ui: &mut Ui, spans: &[Span], v: &View, size: f32, color: Color32, act: &mut Option<Action>) {
+pub(crate) fn spans_ui(ui: &mut Ui, spans: &[Span], v: &View, size: f32, color: Color32, act: &mut Option<Action>) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         for s in spans {
@@ -245,17 +245,7 @@ fn block_ui(ui: &mut Ui, b: &Block, v: &View, act: &mut Option<Action>) {
             ui.add_space(6.0);
         }
         Block::Table { head, rows } => {
-            egui::Grid::new(("md-table", head.len(), rows.len(), plain(head.first().map(Vec::as_slice).unwrap_or(&[])))).striped(true).spacing([14.0, 5.0]).show(ui, |ui| {
-                for c in head {
-                    let bold: Vec<Span> = c.iter().cloned().map(|mut s| { s.bold = true; s }).collect();
-                    spans_ui(ui, &bold, v, v.size, t.c_accent(), act);
-                }
-                ui.end_row();
-                for r in rows {
-                    for c in r { spans_ui(ui, c, v, v.size, t.c_fg(), act); }
-                    ui.end_row();
-                }
-            });
+            crate::md_table::show(ui, head, rows, v, act);
             ui.add_space(6.0);
         }
     }
