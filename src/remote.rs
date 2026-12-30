@@ -12,9 +12,13 @@ use std::path::Path;
 const AGENTS: &str = "agents/main";
 const MAX_SELECTION: usize = 20_000;
 const MAX_PROBLEMS: usize = 200;
-const MAX_PANES: usize = 6;
+pub(crate) const MAX_PANES: usize = 6;
+/// Comandos do editor com uma ferramenta própria, que nunca interrompe um terminal ocupado, ou que só mudam o teclado de lugar.
+const NOT_COMMANDS: [&str; 4] = ["run", "test", "term_next", "term_prev"];
 
-fn arg<'a>(a: &'a Value, k: &str) -> Result<&'a str, String> { a.get(k).and_then(Value::as_str).filter(|s| !s.trim().is_empty()).ok_or_else(|| tr_args("missing: {name}", &[("name", &k)])) }
+pub(crate) fn commands() -> Vec<&'static str> { crate::keymap::CMDS.iter().filter(|c| !c.fixed && !NOT_COMMANDS.contains(&c.id)).map(|c| c.id).collect() }
+
+pub(crate) fn arg<'a>(a: &'a Value, k: &str) -> Result<&'a str, String> { a.get(k).and_then(Value::as_str).filter(|s| !s.trim().is_empty()).ok_or_else(|| tr_args("missing: {name}", &[("name", &k)])) }
 
 impl App {
     pub fn listen_agents(&self) {
@@ -24,9 +28,12 @@ impl App {
 
     pub fn on_ask(&mut self, r: Request) {
         // o teclado continua onde o usuário estava
-        let focus = self.focus;
+        if r.op == "screenshot" { self.screen_ask(r); return; }
+        let (focus, term) = (self.focus, self.active_term);
         let done = self.asked(&r.op, &r.args);
         self.focus = focus;
+        if self.layout.has(term) { self.active_term = term; }
+        for p in self.panes.values_mut() { p.want_focus &= focus == Focus::Term && p.id == self.active_term; }
         if focus != Focus::Editor { if let Some(d) = self.cur_doc() { d.focus_editor = false; } }
         r.answer(done);
         self.ctx.request_repaint();
@@ -84,6 +91,15 @@ impl App {
                 ok("Ced is showing the permissions; the user decides whether to install it".into())
             }
             "message" => { let t = crate::agents::clean::one_line(arg(a, "text")?, 200); self.status(t); ok("shown".into()) }
+            "term_open" | "term_run" | "term_read" | "term_close" => self.remote_term(op, a),
+            "panel" | "panel_read" | "panel_act" => self.remote_panel(op, a),
+            "command" => {
+                let id = arg(a, "name")?;
+                if !commands().contains(&id) { return Err(tr_args("unknown command «{name}» (available: {list})", &[("name", &id), ("list", &commands().join(", "))])); }
+                if self.modal.is_some() || self.ext.confirm.is_some() { return Err(tr("the user has a dialog open").into()); }
+                self.run_command(id);
+                ok(format!("done: {id}"))
+            }
             "run" => self.remote_run(arg(a, "what")? == "tests"),
             _ => Err(tr_args("unknown operation: {name}", &[("name", &op)])),
         }
@@ -100,7 +116,7 @@ impl App {
         Ok(Value::Null)
     }
 
-    fn full_path(&self, p: &str) -> String {
+    pub(crate) fn full_path(&self, p: &str) -> String {
         let p = Path::new(p);
         let full = match &self.root { Some(r) if p.is_relative() => Path::new(r).join(p), _ => p.to_path_buf() };
         crate::settings::canonical(&full.to_string_lossy())
@@ -116,7 +132,7 @@ impl App {
         let active = self.docs.get(self.active).map(|d| json!({ "path": d.path, "language": lang::detect(&d.path).map(|l| l.name), "line": d.cursor.0 + 1, "column": d.cursor.1 + 1,
             "line_text": d.text.line(d.cursor.0).chars().take(1000).collect::<String>(), "selection": self.selection(d) }));
         let m = machine::now();
-        json!({ "folder": self.root, "active_file": active, "showing": self.ext_front(), "open_files": files, "theme": self.theme.id, "status": self.status,
+        json!({ "folder": self.root, "active_file": active, "showing": self.ext_front(), "open_files": files, "terminals": self.remote_terminals(), "panels": self.remote_panels(), "theme": self.theme.id, "status": self.status,
             "machine": { "cpu_percent": m.cpu.map(f32::round), "cpu_celsius": m.temp.map(f32::round), "memory_free_mb": m.memory.map(|x| x.0 >> 20), "memory_total_mb": m.memory.map(|x| x.1 >> 20) } })
     }
 
@@ -131,9 +147,7 @@ impl App {
     pub(crate) fn free_pane(&mut self) -> Result<i32, String> {
         self.ensure_panes();
         let leaves = self.layout.leaves();
-        // fora do Linux não dá para saber se um terminal está ocupado
-        let free = |p: &crate::terminal::Pane| !p.started() || (cfg!(target_os = "linux") && p.jobs().is_empty() && !p.has_pending());
-        if let Some(id) = leaves.iter().find(|id| self.panes.get(id).is_some_and(free)) { return Ok(*id); }
+        if let Some(id) = leaves.iter().find(|id| self.panes.get(id).is_some_and(crate::remote_term::free)) { return Ok(*id); }
         if leaves.len() >= MAX_PANES { return Err(tr("all terminals are busy").into()); }
         let id = leaves.last().and_then(|l| self.layout.split(*l, crate::term_layout::SplitDir::Right)).ok_or_else(|| tr("all terminals are busy").to_string())?;
         self.ensure_panes();

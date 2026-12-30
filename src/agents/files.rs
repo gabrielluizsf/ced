@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const MAX_JSON: u64 = 1024 * 1024;
+pub const MAX_JSON: u64 = 1024 * 1024;
 
 pub struct Found { pub id: String, pub path: PathBuf, pub modified: i64 }
 

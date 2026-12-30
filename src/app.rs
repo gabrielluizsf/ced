@@ -163,6 +163,8 @@ pub struct App {
     pub allow_close: bool,
     pub need_title: bool,
     pub ext: crate::ext_ui::ExtState,
+    /// Agentes esperando uma foto da janela.
+    pub shots: Vec<crate::tasks::door::Request>,
 }
 
 pub fn quote_path_for_cd(dir: &str) -> String {
@@ -188,7 +190,7 @@ impl App {
             layout: Layout::new(), panes: HashMap::new(), active_term: 1, term_visible: false, term_height: 260.0, drag_term: None,
             modal: None, search: SearchState::default(), popup: None, comp: None, hover_track: None, popup_rect: None, last_cursor_pos: None,
             licenses: crate::licenses::view::LicensesState::new(), capturing: None, key_msg: String::new(), icon_phase_t0: Instant::now(),
-            tx, rx, wake, focus_prev: true, allow_close: false, need_title: true, ext: crate::ext_ui::ExtState::new(),
+            tx, rx, wake, focus_prev: true, allow_close: false, need_title: true, ext: crate::ext_ui::ExtState::new(), shots: Vec::new(),
         };
         // tradutor offline para extensões escritas em outros idiomas
         app.ext.host.set_provider(Arc::new(crate::translate::Dictionary::default()));

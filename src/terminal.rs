@@ -217,6 +217,19 @@ impl Pane {
         None
     }
 
+    /// As últimas `lines` linhas com texto, incluindo o que já rolou para cima.
+    pub fn text(&self, lines: usize) -> String {
+        use alacritty_terminal::index::{Column, Line, Point};
+        let Some(l) = &self.live else { return String::new() };
+        let t = l.term.lock();
+        let (top, bottom, last) = (t.topmost_line(), t.bottommost_line(), t.last_column());
+        // o fim da tela costuma estar vazio: conta a partir da última linha escrita
+        let mut end = bottom;
+        while end > top && t.bounds_to_string(Point::new(end, Column(0)), Point::new(end, last)).trim().is_empty() { end -= 1; }
+        let start = Line((end.0 - (lines.min(100_000) as i32 - 1)).max(top.0));
+        t.bounds_to_string(Point::new(start, Column(0)), Point::new(end, last)).trim_end().to_string()
+    }
+
     /// Processos rodando sob o shell deste painel.
     pub fn jobs(&self) -> Vec<String> { self.pid().map(jobs_of).unwrap_or_default() }
 

@@ -30,6 +30,7 @@ pub struct TermActs { pub split: Option<(i32, SplitDir)>, pub close: Option<i32>
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.tick();
+        self.screen_tick(ctx);
         if self.need_title {
             let t = titlebar::window_title(self.root.as_deref());
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(t));

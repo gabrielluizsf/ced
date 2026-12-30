@@ -98,3 +98,62 @@ fn continuing_opens_a_free_terminal_with_the_keyboard_there() {
     a.resume_agent("claude", "00000000-0000-4000-8000-000000000000", &d);
     assert!(a.modal.is_none() && a.term_visible && a.focus == Focus::Term && a.panes[&a.active_term].started());
 }
+
+#[test]
+#[cfg(target_os = "linux")]
+fn an_agent_runs_reads_and_closes_a_terminal_but_never_types_in_a_busy_one() {
+    let (mut a, d) = app("term");
+    let ran = a.asked("term_run", &json!({"command": "echo so-$((40+2)); sleep 60", "folder": d})).unwrap();
+    let id = ran["id"].as_i64().unwrap() as i32;
+    let end = Instant::now() + Duration::from_secs(15);
+    let mut seen = Value::Null;
+    while !seen["text"].as_str().is_some_and(|t| t.contains("so-42")) || seen["running"].as_array().is_none_or(Vec::is_empty) {
+        assert!(Instant::now() < end, "{seen}");
+        let pal = a.pal.clone();
+        for p in a.panes.values_mut() { p.poll(&pal); }
+        std::thread::sleep(Duration::from_millis(30));
+        seen = a.asked("term_read", &json!({"id": id, "lines": 50})).unwrap();
+    }
+    assert!(a.asked("term_run", &json!({"command": "echo x", "id": id})).unwrap_err().contains("busy"));
+    assert_eq!(a.asked("state", &Value::Null).unwrap()["terminals"]["list"][0]["free"], false);
+    let other = a.asked("term_open", &json!({})).unwrap()["id"].as_i64().unwrap() as i32;
+    assert!(other != id && a.panes[&other].started());
+    a.asked("term_close", &json!({"id": id})).unwrap();
+    assert!(a.modal.is_some() && a.layout.has(id), "com algo rodando, quem decide é o usuário");
+    a.modal = None;
+    let end = Instant::now() + Duration::from_secs(10);
+    // o shell recém-aberto ainda roda os arquivos de início dele
+    while !crate::remote_term::free(&a.panes[&other]) { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(30)); }
+    a.asked("term_close", &json!({"id": other})).unwrap();
+    assert!(!a.layout.has(other));
+    for (op, x) in [("term_read", json!({"id": 99})), ("term_read", json!({})), ("term_run", json!({"command": "a\u{3}b"})), ("term_run", json!({"command": "ls", "folder": "/nao/existe"})), ("term_close", json!({"id": -1}))] { assert!(a.asked(op, &x).is_err(), "{op} {x}"); }
+}
+
+#[test]
+fn an_agent_uses_an_extension_panel_and_the_user_confirms_what_is_dangerous() {
+    let (mut a, _d) = app("panel");
+    let m = crate::ext::manifest::parse(r#"{"id":"demo","name":"Demo","permissions":{"ui":["panel"]},"modifies":["x"]}"#).unwrap();
+    let code = "let n = 0; ced.ui.registerPanel({ id: 'p', title: 'P', render: () => ced.col([ced.text('n=' + n + ' ' + ced.ui.input('q')), ced.button('+', 'add'), ced.button('zero', 'zero', { confirm: 'Certeza?' })]), actions: { add() { n++; ced.ui.refresh(); }, zero() { n = 0; } } });";
+    a.ext.host.add(m, code, Default::default(), true, None, None);
+    assert!(a.asked("panel_read", &json!({"key": "demo/p"})).is_err(), "fechado");
+    a.asked("panel", &json!({"key": "demo/p"})).unwrap();
+    a.asked("panel_act", &json!({"key": "demo/p", "action": "add", "inputs": {"q": "oi"}})).unwrap();
+    assert!(a.asked("panel_read", &json!({"key": "demo/p"})).unwrap()["screen"].to_string().contains("n=1 oi"));
+    assert!(a.asked("panel_act", &json!({"key": "demo/p", "action": "nada"})).is_err());
+    a.asked("panel_act", &json!({"key": "demo/p", "action": "zero"})).unwrap();
+    assert!(a.ext.confirm.is_some() && a.asked("panel_read", &json!({"key": "demo/p"})).unwrap()["screen"].to_string().contains("n=1"));
+    assert!(a.asked("panel_act", &json!({"key": "demo/p", "action": "add"})).is_err(), "espera o usuário responder");
+    a.ext.confirm = None;
+    a.asked("panel", &json!({"key": "demo/p", "open": false})).unwrap();
+    assert!(a.modal.is_none() && a.asked("panel", &json!({"key": "x/y"})).is_err());
+}
+
+#[test]
+fn an_agent_runs_editor_commands_except_over_a_dialog() {
+    let (mut a, _d) = app("command");
+    a.asked("command", &json!({"name": "search"})).unwrap();
+    assert!(a.search.open);
+    for name in ["run", "term_next", "mouse_def", "x"] { assert!(a.asked("command", &json!({"name": name})).is_err(), "{name}"); }
+    a.error_box("x");
+    assert!(a.asked("command", &json!({"name": "save"})).is_err());
+}

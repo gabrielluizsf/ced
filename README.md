@@ -45,7 +45,7 @@ The robot button opens a tab, next to your files, with a live graph of the AI ag
 
 ### Let the agents use Ced (MCP)
 
-`ced --mcp` is an MCP server. With it the agents report their tasks in the Agents panel (Ced opens by itself when a task begins) and can see and drive the editor: open files and pictures, read the selection and the problems, search, change the theme, run the file or the tests.
+`ced --mcp` is an MCP server. With it the agents report their tasks in the Agents panel (Ced opens by itself when a task begins) and can see and drive the editor: open files and pictures, open, use and read terminals, use the extension panels, run the editor's commands, take a picture of the window, read the selection and the problems, search, change the theme, run the file or the tests.
 
 ```sh
 claude mcp add --scope user ced -- ced --mcp

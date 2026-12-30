@@ -109,7 +109,7 @@ fn speaks_both_generations_of_the_protocol() {
     let r = ask(&s, "server/discover", meta("2026-07-28"));
     assert_eq!((r["result"]["supportedVersions"][0].as_str(), r["result"]["resultType"].as_str()), (Some("2026-07-28"), Some("complete")));
     assert_eq!(ask(&s, "tools/list", meta("1900-01-01"))["error"]["code"], -32022);
-    assert_eq!(ask(&s, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len(), 14);
+    assert_eq!(ask(&s, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().len(), 23);
     assert_eq!(ask(&s, "nada", json!({}))["error"]["code"], -32601);
     assert!(s.answer(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
 }

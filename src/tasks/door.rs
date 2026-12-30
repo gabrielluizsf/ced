@@ -27,6 +27,8 @@ pub enum Sent { Answer(Result<Value, String>), Opening, NoScreen }
 impl Request {
     pub fn answer(self, r: Result<Value, String>) {
         let v = match r { Ok(v) => json!({ "ok": v }), Err(e) => json!({ "error": e }) };
+        // maior que isto, quem pediu não lê: melhor dizer do que deixar esperando
+        let v = if v.to_string().len() as u64 > crate::agents::files::MAX_JSON { json!({ "error": tr("the answer is too large") }) } else { v };
         let _ = put(&self.reply, &v);
     }
 }
@@ -174,6 +176,8 @@ mod tests {
         assert_eq!((r.op.as_str(), &r.args), ("open", &json!({"x": 1})));
         r.answer(Err("não".into()));
         assert_eq!(small_json(&d.join("a.reply")), Some(json!({"error": "não"})));
+        Request { op: String::new(), args: Value::Null, reply: d.join("g.reply") }.answer(Ok("x".repeat(2 << 20).into()));
+        assert_eq!(small_json(&d.join("g.reply")), Some(json!({"error": "the answer is too large"})));
         put(&d.join("any-b.ask"), &json!({"op": "state"})).unwrap();
         assert!(take(&d, 8).len() == 1 && take(&d, 7).is_empty());
         std::fs::write(d.join("any-c.ask"), "lixo").unwrap();
