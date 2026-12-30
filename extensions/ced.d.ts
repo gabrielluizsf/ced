@@ -11,13 +11,21 @@ type Lead =
   | { kind: 'letter'; text: string; color?: Color }
   | { kind: 'icon'; icon: string; color?: Color }
   | { kind: 'avatar'; text: string }
-  | { kind: 'dot'; color?: Color; line?: 'top' | 'bottom' | 'both' | 'none' };
+  | { kind: 'dot'; color?: Color; line?: 'top' | 'bottom' | 'both' | 'none' }
+  | Lanes;
+
+/** Linha entre duas colunas: 'in' = do topo até o ponto, 'out' = do ponto até embaixo, 'pass' = atravessa. */
+interface LaneLine { from: number; to: number; part: 'in' | 'out' | 'pass'; color?: Color }
+/** Pedaço de uma árvore de ramos. `lanes`: total de colunas, igual em todas as linhas; `ring`: destaque; `hollow`: ponto vazado. */
+interface Lanes { kind: 'lanes'; lane: number; lanes: number; lines: LaneLine[]; color?: Color; ring?: boolean; hollow?: boolean }
 
 interface ChipOpts { icon?: string; color?: Color }
 interface ItemOpts {
   title: string; detail?: string; subtitle?: string; lead?: Lead;
   badges?: Node[]; actions?: Action[]; action?: string; payload?: unknown;
   selected?: boolean; dim?: boolean; mono?: boolean; bold?: boolean; alwaysActions?: boolean;
+  /** Árvore: nível de recuo (0 = raiz) e, numa pasta, a seta de aberta ou fechada. A extensão decide o que aparece dentro. */
+  depth?: number; fold?: 'open' | 'closed';
 }
 
 interface Node { t: string; [k: string]: unknown }
@@ -153,7 +161,8 @@ interface Ced {
   /** `scroll`: rola para o lado quando as abas não cabem. */
   tabs(items: TabItem[], active: string, action: string, opts?: { scroll?: boolean }): Node;
   scroll(children: Node[], height?: number | 'fill'): Node;
-  code(text: string, height?: number): Node;
+  /** `rail`: continua ao lado do texto as linhas de uma árvore de ramos (`lead.kind: 'lanes'`). */
+  code(text: string, height?: number, opts?: { rail?: { lanes: number; lines: LaneLine[] } }): Node;
   /** Área principal e um painel lateral que o usuário redimensiona (embaixo, se a janela for estreita). `side`: de que lado fica (padrão: direita). */
   split(main: Node, side: Node, opts?: { width?: number; side?: 'left' | 'right' }): Node;
   /**

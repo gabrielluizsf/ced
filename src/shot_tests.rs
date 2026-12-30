@@ -90,7 +90,7 @@ fn shot() {
         if i == 6 { if let Ok(n) = std::env::var("CED_SHOT_LICENSE") { app.licenses.open = true; app.licenses.chosen = n.parse().ok(); } }
         // imagens carregam fora da interface
         if (20..30).contains(&i) { std::thread::sleep(std::time::Duration::from_millis(40)); }
-        if i == 4 { for (a, p) in &actions { app.ext.host.event("agents/main", a, p, &HashMap::new()); } }
+        if i == 4 { for (a, p) in &actions { app.ext.host.event(&std::env::var("CED_SHOT_EXT").unwrap_or_else(|_| "agents/main".into()), a, p, &HashMap::new()); } }
         // CED_SHOT_SCROLL: rola até o fim o que está no centro da tela
         let events = if (8..14).contains(&i) && std::env::var_os("CED_SHOT_SCROLL").is_some() {
             vec![egui::Event::PointerMoved(Pos2::new(w as f32 / 2.0, h as f32 / 2.0)), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, -4000.0), modifiers: Default::default() }]

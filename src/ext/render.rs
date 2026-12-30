@@ -122,13 +122,19 @@ fn item_widget(ui: &mut Ui, n: &Value, t: &Theme, out: &mut Vec<UiEvent>) {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::click());
     let hover = ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| rect.contains(p)) && ui.is_enabled();
     if b(n, "selected", false) { ui.painter().rect_filled(rect, 3.0, t.c_select()); } else if hover { ui.painter().rect_filled(rect, 3.0, t.c_hover()); }
-    let cx = rect.left() + 16.0;
+    let indent = super::tree_rows::indent(n);
+    let cx = rect.left() + 16.0 + indent;
     let cy = rect.center().y;
+    super::tree_rows::paint(ui, rect, cx, n, t);
+    // com a seta de pasta na coluna da frente, o ícone vai para junto do nome
+    let folds = !s(n, "fold").is_empty();
+    let mut text_x = rect.left() + indent + if folds { 54.0 } else { 34.0 };
     if let Some(lead) = n.get("lead") {
         let c = color(s(lead, "color"), t).unwrap_or_else(|| t.c_dim());
         match s(lead, "kind") {
             "letter" => { ui.painter().text(egui::Pos2::new(cx, cy), Align2::CENTER_CENTER, s(lead, "text"), FontId::monospace(12.5), c); }
-            "icon" => paint_icon(ui, egui::Pos2::new(cx, cy), s(lead, "icon"), c, 14.0),
+            "icon" => paint_icon(ui, egui::Pos2::new(if folds { cx + 25.0 } else { cx }, cy), s(lead, "icon"), c, 14.0),
+            "lanes" => { super::lanes::paint(ui, rect, lead, t); text_x = rect.left() + super::lanes::width(lead) + 6.0; }
             "avatar" => {
                 let seed = s(lead, "text").bytes().fold(7u32, |a, x| a.wrapping_mul(31).wrapping_add(x as u32));
                 let pal = [t.c_accent(), t.c_accent2(), col(t.kw), col(t.str_), col(t.num), col(t.type_)];
@@ -150,7 +156,7 @@ fn item_widget(ui: &mut Ui, n: &Value, t: &Theme, out: &mut Vec<UiEvent>) {
     let acts = arr(n, "actions");
     let show = hover || b(n, "alwaysActions", false);
     let aw = if show { acts.len() as f32 * 24.0 + 4.0 } else { 0.0 };
-    let (tl, tr) = (rect.left() + 34.0, (rect.right() - aw - 6.0).max(rect.left() + 34.0));
+    let (tl, tr) = (text_x, (rect.right() - aw - 6.0).max(text_x));
     let clip = egui::Rect::from_min_max(egui::Pos2::new(tl, rect.top()), egui::Pos2::new(tr, rect.bottom())).intersect(ui.clip_rect());
     let tp = ui.painter().with_clip_rect(clip);
     let y = if sub.is_empty() { cy } else { rect.top() + 14.0 };
@@ -380,17 +386,24 @@ fn render_node(ui: &mut Ui, node: &Value, inputs: &mut HashMap<String, String>, 
             });
         }
         "table" => super::table::show(ui, node, t),
-        "code" => {
-            let h = f(node, "height").unwrap_or(200.0);
-            egui::Frame::new().fill(mixc(t.bg, t.fg, 0.07)).corner_radius(6.0).inner_margin(8.0).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                egui::ScrollArea::both().max_height(h).auto_shrink([false, true]).show(ui, |ui| {
-                    ui.add(egui::Label::new(RichText::new(s(node, "text")).font(FontId::monospace(12.0)).color(t.c_fg())).wrap_mode(egui::TextWrapMode::Extend));
-                });
-            });
+        "code" if node.get("rail").is_some() => {
+            let rail = &node["rail"];
+            let r = ui.horizontal(|ui| { ui.add_space(super::lanes::width(rail)); code_widget(ui, node, t); }).response.rect;
+            super::lanes::rail(ui, r, rail, t);
         }
+        "code" => code_widget(ui, node, t),
         _ => {}
     }
+}
+
+fn code_widget(ui: &mut Ui, node: &Value, t: &Theme) {
+    let h = f(node, "height").unwrap_or(200.0);
+    egui::Frame::new().fill(mixc(t.bg, t.fg, 0.07)).corner_radius(6.0).inner_margin(8.0).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        egui::ScrollArea::both().max_height(h).auto_shrink([false, true]).show(ui, |ui| {
+            ui.add(egui::Label::new(RichText::new(s(node, "text")).font(FontId::monospace(12.0)).color(t.c_fg())).wrap_mode(egui::TextWrapMode::Extend));
+        });
+    });
 }
 
 #[cfg(test)]
@@ -422,6 +435,9 @@ mod tests {
             {"t":"chip","text":"main","icon":"git-branch","color":"accent"},{"t":"badge","text":"1","color":"warn"},
             {"t":"item","lead":{"kind":"letter","text":"M","color":"warn"},"title":"main.rs","detail":"src","actions":[{"icon":"plus","action":"stage","tip":"stage"}]},
             {"t":"item","lead":{"kind":"dot","color":"ok","line":"both"},"title":"commit","subtitle":"abc · eu · agora","badges":[{"text":"HEAD","color":"ok"}]},
+            {"t":"item","depth":1,"fold":"open","lead":{"kind":"icon","icon":"folder"},"title":"src"},{"t":"item","depth":2,"fold":"closed","title":"ext"},
+            {"t":"item","lead":{"kind":"lanes","lane":0,"lanes":2,"ring":true,"hollow":true,"lines":[{"from":0,"to":0,"part":"in"},{"from":0,"to":1,"part":"out"},{"from":1,"to":1,"part":"pass"}]},"title":"merge","subtitle":"x"},
+            {"t":"code","text":"a","rail":{"lanes":2,"lines":[{"to":1,"color":"ok"}]}},{"t":"item","lead":{"kind":"lanes","lines":"x"},"title":"ruim","depth":"y"},
             {"t":"item","lead":{"kind":"avatar","text":"JD"},"title":"autor"},{"t":"item","lead":{"kind":"icon","icon":"box"},"title":"c"},
             {"t":"section","id":"s1","title":"Alterações","count":2,"actions":[{"icon":"plus","action":"all"}],"children":[{"t":"text","text":"dentro"}]},
             {"t":"section","id":"s2","title":"Fechada","open":false,"children":[{"t":"text","text":"escondido"}]},

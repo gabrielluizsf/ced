@@ -11,9 +11,13 @@ pub mod check;
 pub mod cli;
 pub mod graph;
 mod graph_backdrop;
+mod lanes;
+mod tree_rows;
 pub mod graph_layout;
 #[cfg(test)]
 mod host_tests;
+#[cfg(test)]
+mod git_tree_tests;
 pub mod icons;
 pub mod install;
 #[cfg(test)]

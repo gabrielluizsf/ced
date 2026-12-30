@@ -112,7 +112,7 @@
     check: function (id, label, opts) { return o('check', { id: id, label: label }, opts); },
     tabs: function (items, active, action, opts) { return o('tabs', { items: items, active: active, action: action }, opts); },
     scroll: function (children, height) { return height === 'fill' ? { t: 'scroll', children: children, fill: true } : { t: 'scroll', children: children, height: height || 300 }; },
-    code: function (text, height) { return { t: 'code', text: String(text), height: height || 200 }; },
+    code: function (text, height, opts) { return o('code', { text: String(text), height: height || 200 }, opts); },
     table: function (id, opts) { return o('table', { id: id }, opts); },
     split: function (main, side, opts) { return o('split', { children: [main, side] }, opts); },
     graph: function (id, opts) { return o('graph', { id: id }, opts); },

@@ -4,7 +4,7 @@ use super::*;
 use serde_json::json;
 use std::collections::HashMap;
 
-struct Driver { host: ExtHost, inputs: HashMap<String, String>, status: Vec<String>, errors: Vec<String>, key: String, execs: Vec<String> }
+pub(super) struct Driver { pub(super) host: ExtHost, pub(super) inputs: HashMap<String, String>, status: Vec<String>, errors: Vec<String>, key: String, execs: Vec<String> }
 
 fn flatten(v: &Value, out: &mut Vec<String>) {
     match v {
@@ -18,7 +18,7 @@ fn flatten(v: &Value, out: &mut Vec<String>) {
 }
 
 impl Driver {
-    fn new(root: &str, key: &str) -> Driver {
+    pub(super) fn new(root: &str, key: &str) -> Driver {
         let mut host = ExtHost::new();
         host.load_all(Path::new("/nao/existe"), &registry::Registry::default());
         host.set_root(Some(root.to_string()));
@@ -44,20 +44,20 @@ impl Driver {
         }
         panic!("a extensão não parou de pedir coisas");
     }
-    fn open(&mut self) { let k = self.key.clone(); self.host.open_panel(&k); self.pump(); }
-    fn act(&mut self, action: &str, payload: Value) {
+    pub(super) fn open(&mut self) { let k = self.key.clone(); self.host.open_panel(&k); self.pump(); }
+    pub(super) fn act(&mut self, action: &str, payload: Value) {
         let k = self.key.clone();
         let inputs = self.inputs.clone();
         self.host.event(&k, action, &payload, &inputs);
         self.pump();
     }
-    fn tick(&mut self) { let k = self.key.clone(); self.host.fs_changed(); let _ = k; self.pump(); }
-    fn text(&mut self) -> String {
+    pub(super) fn tick(&mut self) { let k = self.key.clone(); self.host.fs_changed(); let _ = k; self.pump(); }
+    pub(super) fn text(&mut self) -> String {
         let k = self.key.clone();
         let tree = self.host.render(&k, &self.inputs).expect("painel desenhou");
         let mut v = vec![]; flatten(&tree, &mut v); v.join("\n")
     }
-    fn tree(&mut self) -> Value { let k = self.key.clone(); (*self.host.render(&k, &self.inputs).unwrap()).clone() }
+    pub(super) fn tree(&mut self) -> Value { let k = self.key.clone(); (*self.host.render(&k, &self.inputs).unwrap()).clone() }
 }
 
 fn tmpdir(n: &str) -> PathBuf {
@@ -67,13 +67,13 @@ fn tmpdir(n: &str) -> PathBuf {
     d
 }
 
-fn git(d: &Path, args: &[&str]) -> String {
+pub(super) fn git(d: &Path, args: &[&str]) -> String {
     let o = std::process::Command::new("git").args(args).current_dir(d).output().unwrap();
     assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
     String::from_utf8_lossy(&o.stdout).trim().to_string()
 }
 
-fn repo(n: &str) -> PathBuf {
+pub(super) fn repo(n: &str) -> PathBuf {
     let d = tmpdir(n);
     git(&d, &["init", "-q", "-b", "main"]);
     git(&d, &["config", "user.email", "t@t.t"]);
