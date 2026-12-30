@@ -4,7 +4,8 @@
 
 mod agents; mod app; mod big; mod binfile; mod dialogs; mod doc; mod edit; mod editor; mod encoding; mod fsops; mod highlight; mod highlight_bg; mod i18n; mod icons; mod install; mod keymap; mod lang; mod lsp; mod lsp_install_win;
 mod lsp_java; mod lsp_launch; mod lsp_report; mod lsp_state; mod lsp_typescript; mod toolpath;
-mod ext; mod ext_open_file; mod ext_tabs; mod image_file; mod image_view; mod remote; mod tasks;
+mod ext; mod ext_live;
+mod ext_open_file; mod ext_tabs; mod image_file; mod image_view; mod remote; mod tasks;
 mod machine; mod ext_ui; mod ext_manager; mod licenses; mod md; mod orb; mod platform; mod search; mod settings; mod suites; mod svgicons; mod term_cells; mod term_layout; mod terminal; mod theme; mod translate; mod ui;
 mod titlebar; mod window_edges; mod fullscreen; mod theme_list; mod brand; mod tags; mod own; mod motion; mod resume; mod crisp; mod claude_skill;
 #[cfg(test)]

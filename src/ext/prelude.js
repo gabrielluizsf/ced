@@ -1,7 +1,7 @@
 // Carregado antes do código de cada extensão. Define o objeto global `ced`.
 // Tudo que sai daqui passa por __out (nativo em Rust), onde as permissões são verificadas.
 (function (g) {
-  var calls = {}, nextCall = 1, panels = {}, order = [], inputs = {};
+  var calls = {}, nextCall = g.__first || 1, panels = {}, order = [], inputs = {};
 
   function out(kind, obj) {
     var err = __out(kind, JSON.stringify(obj));

@@ -15,6 +15,8 @@ pub struct Settings {
     pub recent: Vec<String>,
     /// id do comando -> atalho personalizado (só o que difere do padrão).
     pub keys: BTreeMap<String, String>,
+    /// Pasta com o código das extensões embutidas, para quem desenvolve o Ced (vazio: usa as do binário).
+    pub extensions_dev: String,
 }
 
 pub fn default_file() -> PathBuf { crate::platform::config_dir().join("ced").join("settings.ini") }
@@ -67,6 +69,7 @@ impl Settings {
             match (section.as_str(), k) {
                 ("ui", "theme") if !v.is_empty() => self.theme = v.to_string(),
                 ("ui", "language") if !v.is_empty() => self.language = v.to_string(),
+                ("extensions", "dev") => self.extensions_dev = v.to_string(),
                 ("recent", "folders") => {
                     for p in parse_list(v) {
                         if self.recent.len() < MAX_RECENT && Path::new(&p).is_dir() { self.recent.push(p); }
@@ -81,6 +84,7 @@ impl Settings {
     pub fn to_text(&self) -> String {
         let language = if self.language.is_empty() { String::new() } else { format!("language={}\n", self.language) };
         let mut o = format!("[ui]\ntheme={}\n{language}\n[recent]\nfolders={}\n", self.theme, fmt_list(&self.recent));
+        if !self.extensions_dev.is_empty() { o.push_str(&format!("\n[extensions]\ndev={}\n", self.extensions_dev)); }
         if !self.keys.is_empty() {
             o.push_str("\n[keys]\n");
             for (k, v) in &self.keys { o.push_str(&format!("{k}={v}\n")); }
@@ -126,6 +130,16 @@ pub fn canonical(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_development_folder_survives_saving() {
+        let mut s = Settings::default();
+        assert!(!s.to_text().contains("[extensions]"));
+        s.parse("[extensions]\ndev=/p/ced/extensions\n");
+        let mut again = Settings::default();
+        again.parse(&s.to_text());
+        assert_eq!(again.extensions_dev, "/p/ced/extensions");
+    }
 
     fn tmpdir(n: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("ced-set-{}-{}", n, std::process::id()));

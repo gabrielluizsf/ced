@@ -40,6 +40,8 @@ pub enum Msg {
     Fs { paths: Vec<PathBuf>, kind: FsKind },
     ExtExec { ext: String, call: u64, result: serde_json::Value },
     ExtFetched(Result<crate::ext::install::Package, String>),
+    /// Mudou um arquivo de alguma extensão.
+    ExtFiles,
     /// Pedido de um agente (servidor MCP).
     Ask(crate::tasks::door::Request),
 }
@@ -893,6 +895,7 @@ impl App {
                 Msg::Fs { paths, kind } => { self.ext_fs_event(); self.on_fs(paths, kind) }
                 Msg::ExtExec { ext, call, result } => self.ext_msg_exec(&ext, call, &result),
                 Msg::ExtFetched(r) => self.ext_fetched(r),
+                Msg::ExtFiles => self.ext_live_event(),
                 Msg::Ask(r) => self.on_ask(r),
             }
         }

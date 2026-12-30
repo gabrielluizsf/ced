@@ -3,6 +3,19 @@
 
 pub struct Bundled { pub id: &'static str, pub manifest: &'static str, pub code: &'static str, pub icon: &'static str }
 
+impl Bundled {
+    /// A versão da pasta de desenvolvimento, só se pedir as mesmas permissões da que veio no Ced (`own`).
+    pub fn from_dir(&self, dir: &std::path::Path, own: &super::manifest::Manifest) -> Option<(super::manifest::Manifest, String, String)> {
+        let p = super::install::package_from_dir(&dir.join(self.id)).ok()?;
+        if p.manifest.id != own.id || p.manifest.permissions.key() != own.permissions.key() { return None; }
+        let read = |name: &str| p.files.iter().find(|f| f.0 == name).map(|f| f.1.clone());
+        // só temas: não há código
+        let code = if p.manifest.main.is_empty() { String::new() } else { read(&p.manifest.main)? };
+        let icon = p.manifest.icon.as_deref().and_then(read).unwrap_or_else(|| self.icon.to_string());
+        Some((p.manifest, code, icon))
+    }
+}
+
 /// A que gerencia as outras: não pode ser desligada, e a tela dela é desenhada pelo próprio Ced.
 /// Assim nenhuma extensão ganha o poder de instalar ou remover outras.
 pub const MANAGER: &str = "extensions";

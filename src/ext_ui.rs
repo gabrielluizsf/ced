@@ -29,6 +29,7 @@ pub struct ExtState {
     /// O aviso é de algo que deu errado.
     pub bad: bool,
     fs_at: Option<Instant>,
+    pub live: crate::ext_live::Live,
     /// Painel em aba que está à frente dos arquivos.
     pub front: Option<String>,
     /// O que está escolhido na tela de extensões.
@@ -38,7 +39,7 @@ pub struct ExtState {
 impl ExtState {
     pub fn new() -> ExtState {
         ExtState { host: ExtHost::new(), reg: Registry::load(&registry::registry_file()), inputs: HashMap::new(), confirm: None, review: None,
-            link: String::new(), fetching: false, msg: String::new(), bad: false, fs_at: None, front: None, view: Default::default() }
+            link: String::new(), fetching: false, msg: String::new(), bad: false, fs_at: None, live: Default::default(), front: None, view: Default::default() }
     }
 
     /// Aviso junto do campo de instalar.
@@ -48,7 +49,9 @@ impl ExtState {
 impl App {
     pub fn load_extensions(&mut self) {
         self.ext.reg = Registry::load(&registry::registry_file());
+        self.ext_live_before();
         let docked = self.ext.host.docked().to_vec();
+        let open = self.ext.host.open_key().map(str::to_string);
         self.ext.host.clear();
         self.ext.host.agents.set_wake(self.wake.clone());
         self.ext.host.set_language(&self.s.language);
@@ -58,6 +61,10 @@ impl App {
         self.ext.host.set_root(self.root.clone());
         let panels = self.ext.host.panels();
         for k in docked { if panels.iter().any(|p| p.key == k) { self.ext.host.dock(&k); } }
+        if let Some(k) = open.filter(|k| panels.iter().any(|p| p.key == *k)) { self.ext.host.open_panel(&k); }
+        // a pergunta era da versão anterior
+        self.ext.confirm = None;
+        self.ext_live_after();
         self.ext_pump();
     }
 
@@ -95,6 +102,7 @@ impl App {
     /// Chamado a cada quadro: atualização automática dos painéis abertos.
     pub fn ext_tick(&mut self) {
         if self.ext.fs_at.is_some_and(|t| Instant::now() >= t) { self.ext.fs_at = None; self.ext.host.fs_changed(); }
+        self.ext_live_tick();
         self.ext.host.tick();
         self.ext.host.pump_translations();
         self.ext_pump();

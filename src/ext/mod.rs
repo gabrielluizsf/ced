@@ -12,6 +12,9 @@ pub mod cli;
 pub mod graph;
 mod graph_backdrop;
 mod lanes;
+pub mod live;
+#[cfg(test)]
+mod live_tests;
 mod tree_rows;
 pub mod graph_layout;
 #[cfg(test)]
@@ -136,6 +139,8 @@ pub struct ExtHost {
     lang_applied: String,
     /// Textos de extensões de terceiros.
     pub translator: RefCell<Translator>,
+    /// Pasta de onde ler as embutidas, em vez do que está no binário (só para quem desenvolve o Ced).
+    pub dev: Option<PathBuf>,
 }
 
 fn arg_str(args: &[JsValue], i: usize, ctx: &mut Context) -> JsResult<String> {
@@ -275,6 +280,10 @@ fn make_context(m: &Manifest, root: &Option<String>, langs: &Rc<RefCell<Catalog>
     ctx.register_global_callable(js_string!("__tr"), 1, NativeFunction::from_fn_ptr(native_tr)).map_err(|e| e.to_string())?;
     ctx.register_global_callable(js_string!("__langs"), 0, NativeFunction::from_fn_ptr(native_langs)).map_err(|e| e.to_string())?;
     ctx.register_global_callable(js_string!("__agents"), 4, NativeFunction::from_fn_ptr(native_agents)).map_err(|e| e.to_string())?;
+    // cada carga numera os pedidos numa faixa própria: a resposta de antes de recarregar não serve a um pedido novo
+    static LOADS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let first = (LOADS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % (1 << 20)) * (1 << 32) + 1;
+    ctx.eval(Source::from_bytes(&format!("var __first = {first};"))).map_err(|e| e.to_string())?;
     ctx.eval(Source::from_bytes(PRELUDE)).map_err(|e| format!("prelude: {e}"))?;
     Ok(ctx)
 }
@@ -290,7 +299,7 @@ impl Default for ExtHost { fn default() -> Self { Self::new() } }
 impl ExtHost {
     pub fn new() -> ExtHost {
         ExtHost { exts: Vec::new(), root: None, open: None, docked: Vec::new(), agents: Arc::default(), agents_seen: 0, cache: HashMap::new(), dirty: true, last_tick: HashMap::new(),
-            langs: Rc::default(), lang_applied: languages::BASE_ID.to_string(), translator: RefCell::new(Translator::new(translations_dir())) }
+            langs: Rc::default(), lang_applied: languages::BASE_ID.to_string(), translator: RefCell::new(Translator::new(translations_dir())), dev: None }
     }
 
     /// Carrega uma extensão a partir de arquivos já lidos. `blocked` impede a execução (sem consentimento).
@@ -550,10 +559,11 @@ impl ExtHost {
         for b in bundled::EXTENSIONS {
             match manifest::parse(b.manifest) {
                 Ok(m) => {
+                    let (m, code, icon) = self.dev.as_ref().and_then(|d| b.from_dir(d, &m)).unwrap_or_else(|| (m, b.code.into(), b.icon.into()));
                     let mut assets = HashMap::new();
-                    assets.insert(m.icon.clone().unwrap_or_else(|| "icon.svg".into()), b.icon.to_string());
+                    assets.insert(m.icon.clone().unwrap_or_else(|| "icon.svg".into()), icon);
                     let off = reg.is_off(&m.id).then_some(State::Off);
-                    self.add(m, b.code, assets, true, None, off);
+                    self.add(m, &code, assets, true, None, off);
                 }
                 Err(e) => eprintln!("invalid built-in extension «{}»: {e}", b.id),
             }
