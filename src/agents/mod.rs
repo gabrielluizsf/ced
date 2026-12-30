@@ -76,6 +76,8 @@ pub struct Snapshot {
     pub links: Vec<Link>,
     /// Tarefas anunciadas pelos agentes (ver `tasks`).
     pub tasks: Vec<Value>,
+    /// Nomes que o usuário deu, por agente (ver `tasks::names`).
+    pub names: std::collections::HashMap<String, String>,
 }
 
 const LINE: usize = 240;
@@ -101,7 +103,7 @@ impl Snapshot {
     pub fn list(&self, provider: &str, project: &str) -> Value {
         let here: std::collections::HashSet<&str> = self.agents.iter().filter(|a| a.provider == provider && a.project == project).map(|a| a.id.as_str()).collect();
         let agents: Vec<Value> = self.agents.iter().filter(|a| here.contains(a.id.as_str())).map(|a| json!({
-            "provider": a.provider, "project": a.project, "id": a.id, "parent": a.parent, "session": a.session, "title": a.title, "role": a.role, "model": a.model, "effort": a.effort,
+            "provider": a.provider, "project": a.project, "id": a.id, "parent": a.parent, "session": a.session, "title": a.title, "name": self.names.get(&a.id).map_or("", String::as_str), "role": a.role, "model": a.model, "effort": a.effort,
             "state": a.state, "live": a.live, "cwd": a.cwd, "started": a.started, "updated": a.updated, "context": a.context, "tools": a.tools,
             "now": a.now.as_ref().map(|e| brief(e)),
         })).collect();

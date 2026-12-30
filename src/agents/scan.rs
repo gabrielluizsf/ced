@@ -24,7 +24,7 @@ impl World {
         agents.extend(self.codex.refresh(now));
         agents.extend(self.opencode.refresh(now));
         let links = links(&agents);
-        Snapshot { agents, links, tasks: Vec::new() }
+        Snapshot { agents, links, ..Snapshot::default() }
     }
 }
 

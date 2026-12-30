@@ -63,6 +63,8 @@ interface Agent {
   /** Pasta em que a conversa principal começou. */
   project: string;
   id: string; parent: string | null; session: string; title: string; role: string; model: string; effort: string;
+  /** Nome que o usuário deu ("" = nenhum). */
+  name: string;
   state: 'working' | 'waiting' | 'done' | 'stopped'; live: boolean; cwd: string; started: number; updated: number;
   /** Tokens na última chamada ao modelo. */
   context: number; tools: number;
@@ -124,6 +126,8 @@ interface Ced {
     resume(id: string): void;
     /** Dá por acabado o trabalho de uma conversa fechada: ela sai da lista. Exige "manage". */
     finish(id: string): void;
+    /** Dá um nome ao agente, guardado no Ced, e devolve o nome já limpo (até 40 letras; "" tira). Exige "manage". */
+    rename(id: string, name: string): string;
     /** Exige "manage". Manda uma tarefa para as reprovadas ou traz de volta. */
     rejectTask(id: string, rejected: boolean): void;
     /** Tarefas do último mês, da mais nova para a mais antiga. */

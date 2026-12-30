@@ -60,6 +60,8 @@ impl Store {
     pub fn local() -> Store { Store::new(Store::local_dir()) }
     pub fn local_dir() -> PathBuf { crate::ext::registry::base_dir().join("tasks") }
 
+    pub(super) fn dir(&self) -> &Path { &self.dir }
+
     pub fn picture(&self, id: &str) -> Option<PathBuf> { valid_id(id).then(|| self.dir.join(format!("{id}.png"))) }
 
     /// Começa (ou recomeça) a tarefa. `path` é a pasta do projeto.
@@ -176,4 +178,4 @@ impl Store {
     }
 }
 
-fn bad_id(id: &str) -> String { tr_args("invalid task name «{id}» (use a-z, 0-9 and hyphen, up to 40 characters)", &[("id", &clean::one_line(id, 60))]) }
+pub(super) fn bad_id(id: &str) -> String { tr_args("invalid task name «{id}» (use a-z, 0-9 and hyphen, up to 40 characters)", &[("id", &clean::one_line(id, 60))]) }

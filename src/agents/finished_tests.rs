@@ -8,7 +8,7 @@ fn world(tasks: Vec<Value>) -> Snapshot {
     let mut sub = agent("claude", "sub", Some("a"), "/p", "done");
     sub.session = "a".into();
     let own = |id: &str, state| { let mut a = agent("claude", id, None, "/p", state); a.session = id.into(); a };
-    Snapshot { agents: vec![own("a", "done"), sub, own("b", "done"), own("c", "working")], links: vec![], tasks }
+    Snapshot { agents: vec![own("a", "done"), sub, own("b", "done"), own("c", "working")], links: vec![], tasks, ..Snapshot::default() }
 }
 fn task(session: &str, states: &[&str], rejected: bool) -> Value { json!({ "session": session, "rejected": rejected, "steps": states.iter().map(|s| json!({ "state": s })).collect::<Vec<_>>() }) }
 fn left(mut s: Snapshot, marks: &[(&str, i64)]) -> Vec<String> { hide(&mut s, &marks.iter().map(|m| (m.0.to_string(), m.1)).collect::<HashMap<_, _>>()); s.agents.into_iter().map(|a| a.id).collect() }

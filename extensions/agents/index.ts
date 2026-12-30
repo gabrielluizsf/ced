@@ -21,6 +21,11 @@ const A = {
   resumed: {} as { [id: string]: number },
   /** Início da última tarefa já mostrada: uma nova leva ao projeto dela. */
   begun: 0,
+  /** Agente que está ganhando nome e os nomes dados agora há pouco, até a próxima leitura trazê-los. */
+  naming: '',
+  names: {} as { [id: string]: string },
+  /** Nome automático de cada agente já visto: não muda enquanto o Ced estiver aberto. */
+  given: {} as { [id: string]: string },
   /** Acontecimento aberto: "dono:seq". */
   open: '',
 };
@@ -50,6 +55,24 @@ function clock(at: number): string {
   return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds());
 }
 function tokens(n: number): string { return n >= 1000 ? Math.round(n / 1000) + 'k' : String(n); }
+const NAMES = ['Orion', 'Luna', 'Atlas', 'Aurora', 'Apollo', 'Stella', 'Phoenix', 'Athena', 'Altair', 'Lyra', 'Draco', 'Selene', 'Sirius', 'Iris', 'Titan', 'Vega',
+  'Perseus', 'Electra', 'Castor', 'Celeste', 'Helios', 'Andromeda', 'Rigel', 'Calypso', 'Cosmo', 'Nova', 'Leonis', 'Cassiopeia', 'Zenith', 'Maia', 'Pollux', 'Astra'];
+
+/** Dá um nome a quem ainda não tem, dos mais antigos para os mais novos, sem repetir no projeto. O ponto de partida vem do id: ao reabrir, tende a ser o mesmo. */
+function christen(agents: Agent[]): void {
+  const used: { [name: string]: boolean } = {};
+  for (const a of agents) { if (a.name) used[a.name] = true; if (A.given[a.id]) used[A.given[a.id]] = true; }
+  for (const a of agents.filter(x => !A.given[x.id]).sort((x, y) => x.started - y.started || (x.id < y.id ? -1 : 1))) {
+    let h = 7;
+    for (let i = 0; i < a.id.length; i++) h = (h * 31 + a.id.charCodeAt(i)) % 1000003;
+    let k = 0;
+    const pick = () => NAMES[(h + k) % NAMES.length] + (k < NAMES.length ? '' : ' ' + (Math.floor(k / NAMES.length) + 1));
+    while (used[pick()]) k++;
+    A.given[a.id] = pick();
+    used[A.given[a.id]] = true;
+  }
+}
+function called(a: Agent): string { const n = A.names[a.id]; return (n === undefined ? a.name : n) || A.given[a.id] || a.title; }
 function model(a: Agent): string { return a.model.replace(/^claude-/, ''); }
 function folder(p: string): string { const v = p.split(/[\\/]/).filter(x => x !== ''); return v.length ? v[v.length - 1] : ''; }
 
@@ -89,11 +112,13 @@ function doing(a: Agent): string {
   return a.state === 'working' ? t('thinking…') : stateName(a);
 }
 
-function graph(agents: Agent[], links: AgentLink[]): Node {
+function createdBy(a: Agent, names: { [id: string]: string }): string { return a.parent ? t('Created by {name}', { name: names[a.parent] || '?' }) : ''; }
+
+function graph(agents: Agent[], links: AgentLink[], names: { [id: string]: string }): Node {
   const now = Date.now();
   const nodes: GraphNode[] = agents.map(a => ({
-    id: a.id, parent: a.parent, title: a.title, subtitle: doing(a),
-    caption: [a.role, model(a), a.effort].filter(x => x !== '').join(' · '),
+    id: a.id, parent: a.parent, title: called(a) + ' · ' + a.title, subtitle: doing(a),
+    caption: [createdBy(a, names), a.role, model(a), a.effort].filter(x => x !== '').join(' · '),
     color: COLOR[a.state], pulse: a.state === 'working', dim: a.state === 'stopped' || !a.live,
   }));
   // uma ligação por par, com o número de mensagens trocadas nos dois sentidos
@@ -163,6 +188,16 @@ function again(root: Agent | undefined): Node[] {
   ])];
 }
 
+/** O título da conversa ou, ao trocar o nome do robô, o campo para isso. */
+function naming(a: Agent): Node[] {
+  if (A.naming === a.id) return [ced.row([
+    ced.input('robot', { hint: A.given[a.id], action: 'saveName', width: 230 }),
+    ced.ibtn('check', 'saveName', { kind: 'primary', tip: t('Save the name (empty goes back to the automatic one)') }),
+    ced.ibtn('x', 'cancelName', { tip: t('Cancel') }),
+  ])];
+  return [ced.text(a.title, 'dim')];
+}
+
 function inspectAgent(a: Agent, agents: Agent[], links: AgentLink[], names: { [id: string]: string }): Node {
   const mine = links.filter(l => l.from === a.id || l.to === a.id);
   const events = ced.agents.events(a.id, SHOWN).reverse();
@@ -172,7 +207,8 @@ function inspectAgent(a: Agent, agents: Agent[], links: AgentLink[], names: { [i
     : list(events.map(e => row(a.id, e)), t('Nothing happened yet.'));
   const end = a.state === 'working' ? Date.now() : a.updated;
   const top: Node[] = [
-    ced.row([ced.text(a.title, 'title'), ced.right([ced.ibtn('x', 'clear', { tip: t('Close details') })])]),
+    ced.row([ced.text(called(a), 'title'), ced.right([ced.ibtn('edit', 'rename', { payload: { id: a.id }, tip: t('Name this robot') }), ced.ibtn('x', 'clear', { tip: t('Close details') })])]),
+    ...naming(a),
     ced.row([
       ced.chip(stateName(a), { color: COLOR[a.state] }),
       ced.chip(model(a) || '?', { color: 'blue' }),
@@ -182,7 +218,7 @@ function inspectAgent(a: Agent, agents: Agent[], links: AgentLink[], names: { [i
     ], { wrap: true }),
   ];
   for (const n of again(agents.filter(x => x.id === a.session && !x.parent)[0])) top.push(n);
-  if (a.parent) top.push(ced.text(t('Created by {name}', { name: names[a.parent] || '?' }), 'dim'));
+  if (a.parent) top.push(ced.text(createdBy(a, names), 'dim'));
   if (a.now) {
     const full = ced.agents.event(a.id, a.now.seq);
     top.push(ced.text(t('RUNNING NOW · {tool} · {time}', { tool: a.now.tool, time: span(Date.now() - a.now.at) }), 'accent'));
@@ -263,7 +299,7 @@ function overview(tasks: AgentTask[], agents: Agent[], links: AgentLink[], names
     children.push(ced.section('tasks', t('Tasks'), rows, { count: tasks.length }));
   }
   children.push(ced.section('busy', t('Working now'), busy.length ? busy.map(a => ced.item({
-    title: a.title, subtitle: doing(a), lead: { kind: 'icon', icon: 'robot', color: COLOR[a.state] }, action: 'select', payload: { id: a.id },
+    title: called(a), detail: a.title, subtitle: doing(a), lead: { kind: 'icon', icon: 'robot', color: COLOR[a.state] }, action: 'select', payload: { id: a.id },
   })) : [ced.text(t('Nobody is working.'), 'dim')], { count: busy.length }));
   const talk: Node[] = [];
   for (const r of messages(links, names).slice(0, 30)) for (const n of r) talk.push(n);
@@ -271,7 +307,7 @@ function overview(tasks: AgentTask[], agents: Agent[], links: AgentLink[], names
   return ced.scroll(children, 'fill');
 }
 
-function clear(): void { A.link = null; A.selected = ''; A.open = ''; ced.ui.refresh(); }
+function clear(): void { A.naming = ''; A.link = null; A.selected = ''; A.open = ''; ced.ui.refresh(); }
 
 // fora do painel, os mesmos números ficam na barra de baixo
 ced.ui.setStatusItem(ced.machine());
@@ -296,9 +332,10 @@ ced.ui.registerPanel({
     const list = data.projects.filter(p => p.provider === provider);
     if (!list.some(p => p.path === A.project[provider])) A.project[provider] = list.length ? list[0].path : '';
     const { agents, links } = ced.agents.list(provider, A.project[provider]);
+    christen(agents);
     const names: { [id: string]: string } = {};
     const here: { [id: string]: boolean } = {};
-    for (const a of agents) { names[a.id] = a.title; here[a.id] = true; }
+    for (const a of agents) { if (a.name === A.names[a.id]) delete A.names[a.id]; names[a.id] = called(a); here[a.id] = true; }
     const working = agents.filter(a => a.state === 'working').length;
     const tasks = all.filter(k => sameProject(k, A.project[provider]));
     A.busy = working > 0 || tasks.some(k => !!current(k));
@@ -323,10 +360,24 @@ ced.ui.registerPanel({
     const side = chosen ? inspectAgent(chosen, agents, links, names)
       : A.link && here[A.link.from] && here[A.link.to] ? inspectLink(A.link.from, A.link.to, links, names)
       : overview(tasks, agents, links, names);
-    return ced.col([bar, ced.split(graph(agents, links), side, { width: 400 })], { gap: 0 });
+    return ced.col([bar, ced.split(graph(agents, links, names), side, { width: 400 })], { gap: 0 });
   },
   actions: {
-    select: (p: { id: string }) => { A.selected = p.id; A.link = null; A.open = ''; ced.ui.refresh(); },
+    select: (p: { id: string }) => { A.naming = ''; A.selected = p.id; A.link = null; A.open = ''; ced.ui.refresh(); },
+    rename: (p: { id: string }) => {
+      const a = ced.agents.list(A.provider, A.project[A.provider]).agents.filter(x => x.id === p.id)[0];
+      if (!a) return;
+      A.naming = A.naming === a.id ? '' : a.id;
+      ced.ui.setInput('robot', called(a));
+      ced.ui.refresh();
+    },
+    saveName: () => {
+      if (!A.naming) return;
+      A.names[A.naming] = ced.agents.rename(A.naming, ced.ui.input('robot'));
+      A.naming = '';
+      ced.ui.refresh();
+    },
+    cancelName: () => { A.naming = ''; ced.ui.refresh(); },
     link: (p: { from: string; to: string }) => { A.link = p; A.selected = ''; A.open = ''; ced.ui.refresh(); },
     clear,
     shelf: (p: { tab: Shelf }) => { A.shelf = p.tab; ced.ui.refresh(); },

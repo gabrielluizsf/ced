@@ -49,7 +49,7 @@ impl Feed {
             let mut world = World::local();
             let tasks = Store::local();
             loop {
-                let mut snap = Snapshot { tasks: tasks.recent(now_ms()), ..world.refresh(now_ms()) };
+                let mut snap = Snapshot { tasks: tasks.recent(now_ms()), names: tasks.agent_names(), ..world.refresh(now_ms()) };
                 super::finished::hide(&mut snap, &tasks.finished_sessions());
                 if shared.publish(snap) { if let Some(w) = &wake { w(); } }
                 if !matches!(rx.recv_timeout(EVERY), Err(RecvTimeoutError::Timeout)) { return; }

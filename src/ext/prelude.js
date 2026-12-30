@@ -65,8 +65,8 @@
     out('panel', { id: def.id, title: def.title || def.id, tooltip: def.tooltip || def.title || def.id, icon: def.icon || '', refreshMs: def.refreshMs || 0, place: def.place || 'popup' });
   }
 
-  function ask(op, id, seq) {
-    var r = JSON.parse(__agents(op, id === undefined ? '' : String(id), op === 'list' ? String(seq) : Number(seq) || 0));
+  function ask(op, id, seq, name) {
+    var r = JSON.parse(__agents(op, id === undefined ? '' : String(id), op === 'list' ? String(seq) : Number(seq) || 0, name === undefined ? '' : String(name)));
     if (r && r.error) throw new Error(r.error);
     return r;
   }
@@ -91,6 +91,7 @@
       rejectTask: function (id, rejected) { ask(rejected ? 'reject' : 'restore', id); },
       resume: function (id) { ask('resume', id); },
       finish: function (id) { ask('finish', id); },
+      rename: function (id, name) { return ask('name', id, 0, name); },
       tasks: function () { return ask('tasks'); },
       list: function (provider, project) { return ask('list', provider, project); },
       events: function (id, limit) { return ask('events', id, limit); },

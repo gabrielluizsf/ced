@@ -25,7 +25,7 @@ pub fn sample() -> Snapshot {
     Snapshot { agents: vec![a, b, agent("claude", "c", None, "/p/jogo", "done"), agent("codex", "d", None, "/x/loja", "done"), agent("codex", "e", None, "/y/loja", "done")], links, tasks: vec![json!({"id": "site", "project": "loja", "path": "", "title": "Montar o site", "begun": 1_798_473_400_000i64, "updated": 1, "image": 0, "source": "", "steps": [
         {"name": "Desenhar", "state": "done", "note": "", "start": 1000, "end": 63000, "you": false, "expect": 60},
         {"name": "Compilar", "state": "running", "note": "na fila", "start": 1000, "end": 0, "you": false, "expect": 60},
-        {"name": "Testar", "state": "todo", "note": "", "start": 0, "end": 0, "you": false, "expect": 300}]})] }
+        {"name": "Testar", "state": "todo", "note": "", "start": 0, "end": 0, "you": false, "expect": 300}]})], names: [("a", "Orion"), ("b", "Luna")].map(|(id, n)| (id.to_string(), n.to_string())).into() }
 }
 
 struct Panel(ExtHost);
@@ -76,7 +76,7 @@ fn inspects_an_agent_its_commands_and_the_messages() {
     assert!(!t.contains("saída de cargo test"));
     let open = p.act("open", json!({"key": "a:1"}));
     assert!(open.contains("saída de cargo test") && open.contains("OUTPUT"));
-    assert!(p.act("tab", json!({"tab": "messages"})).contains("agente b  »  agente a"));
+    assert!(p.act("tab", json!({"tab": "messages"})).contains("Luna  »  Orion"));
     let talk = p.act("link", json!({"from": "a", "to": "b"}));
     assert!(talk.contains("Conversation") && talk.contains("crie o site"));
     assert!(p.act("clear", json!({})).contains("Overview"));
@@ -186,8 +186,43 @@ fn reading_the_agents_does_not_allow_continuing_them() {
     let mut h = ExtHost::new();
     h.agents.set(sample());
     let m = manifest::parse(r#"{"id":"x","name":"x","permissions":{"ui":["panel"],"agents":"read"},"modifies":["a"]}"#).unwrap();
-    h.add(m, "ced.ui.registerPanel({ id: 'p', title: 'P', render: () => ced.text('a'), actions: { go: () => ced.agents.resume('c') } });", HashMap::new(), true, None, None);
-    h.event("x/p", "go", &Value::Null, &HashMap::new());
-    let outs = h.take_outs();
-    assert!(matches!(&outs[..], [Out::Error(_, e)] if e.contains("manage")), "{outs:?}");
+    h.add(m, "ced.ui.registerPanel({ id: 'p', title: 'P', render: () => ced.text('a'), actions: { go: () => ced.agents.resume('c'), name: () => ced.agents.rename('c', 'x') } });", HashMap::new(), true, None, None);
+    for action in ["go", "name"] {
+        h.event("x/p", action, &Value::Null, &HashMap::new());
+        let outs = h.take_outs();
+        assert!(matches!(&outs[..], [Out::Error(_, e)] if e.contains("manage")), "{outs:?}");
+    }
+}
+
+#[test]
+fn a_robot_can_be_renamed_and_the_name_shows_everywhere() {
+    let mut p = Panel::new();
+    p.act("select", json!({"id": "a"}));
+    p.0.event(KEY, "rename", &json!({"id": "a"}), &HashMap::new());
+    assert!(p.0.take_outs().iter().any(|o| matches!(o, Out::SetInput { id, value, .. } if id == "robot" && value == "Orion")), "o campo começa com o nome atual");
+    assert!(p.tree().contains("\"saveName\""));
+    let t = p.act("cancelName", Value::Null);
+    assert!(!t.contains("\"saveName\""));
+    assert!(t.contains("Orion · agente a") && t.contains("Luna · agente b"), "no cartão, o nome e o título: {t}");
+    assert!(t.contains("Created by Orion · geral"), "no cartão de quem ele criou: {t}");
+}
+
+/// Nome de cada agente do grafo, na ordem.
+fn graph_names(p: &mut Panel) -> Vec<String> {
+    let v: Value = serde_json::from_str(&p.tree()).unwrap();
+    node(&v, "graph").unwrap()["nodes"].as_array().unwrap().iter().map(|n| n["title"].as_str().unwrap().split(" · ").next().unwrap().to_string()).collect()
+}
+
+#[test]
+fn every_robot_gets_its_own_name_that_does_not_change() {
+    let mut p = Panel::new();
+    let many = |n: usize| Snapshot { agents: (0..n).map(|i| { let mut a = agent("claude", &format!("r{i}"), None, "/p", "done"); a.started += i as i64; a }).collect(), ..Snapshot::default() };
+    p.0.agents.set(many(20));
+    let first = graph_names(&mut p);
+    p.0.agents.set(many(70));
+    p.0.dirty = true;
+    let all = graph_names(&mut p);
+    assert_eq!(all[..20], first[..], "quem chega depois não muda o nome dos outros");
+    assert!(all.iter().all(|n| !n.is_empty() && !n.starts_with("agente")));
+    assert_eq!(all.iter().collect::<std::collections::HashSet<_>>().len(), 70, "sem repetir: {all:?}");
 }

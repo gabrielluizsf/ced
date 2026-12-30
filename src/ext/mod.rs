@@ -217,7 +217,7 @@ fn native_tr(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsVal
     Ok(js_s(tr(&text)))
 }
 
-/// `__agents(op, id, seq)`: JSON do que se sabe dos agentes, ou `{"error": …}`.
+/// `__agents(op, id, seq, name)`: JSON do que se sabe dos agentes, ou `{"error": …}`.
 fn native_agents(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let (op, id) = (arg_str(args, 0, ctx)?, arg_str(args, 1, ctx)?);
     // terceiro argumento: número (`events`, `event`) ou a pasta do projeto (`list`)
@@ -225,7 +225,7 @@ fn native_agents(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<J
     let seq = if op == "list" { 0 } else { args.get_or_undefined(2).to_number(ctx)? as u64 };
     let sh = shared(ctx);
     if !sh.perms.agents { return Ok(js_s(&serde_json::json!({ "error": tr("permission denied: the extension did not declare agents:\"read\"") }).to_string())); }
-    if matches!(op.as_str(), "reject" | "restore" | "resume" | "finish") && !sh.perms.agents_manage {
+    if matches!(op.as_str(), "reject" | "restore" | "resume" | "finish" | "name") && !sh.perms.agents_manage {
         return Ok(js_s(&serde_json::json!({ "error": tr("permission denied: the extension did not declare agents:\"manage\"") }).to_string()));
     }
     let snap = sh.agents.snapshot();
@@ -234,6 +234,7 @@ fn native_agents(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<J
         "projects" => serde_json::json!({ "ready": sh.agents.version() > 0, "projects": snap.projects() }),
         "reject" | "restore" => done(crate::tasks::store::Store::local().reject(&id, op == "reject")),
         "finish" => done(crate::tasks::store::Store::local().finish_session(&id)),
+        "name" => match crate::tasks::store::Store::local().name_agent(&id, &arg_str(args, 3, ctx)?) { Ok(n) => Value::String(n), Err(e) => serde_json::json!({ "error": e }) },
         "resume" => done(match snap.agents.iter().find(|a| a.id == id && a.parent.is_none() && !a.live) {
             Some(a) => { sh.outs.borrow_mut().push(Out::Resume { provider: a.provider.into(), id: id.clone(), dir: a.project.clone() }); Ok(()) }
             None => Err(tr("this conversation cannot be continued").into()),
@@ -273,7 +274,7 @@ fn make_context(m: &Manifest, root: &Option<String>, langs: &Rc<RefCell<Catalog>
     ctx.register_global_callable(js_string!("__root"), 0, NativeFunction::from_fn_ptr(native_root)).map_err(|e| e.to_string())?;
     ctx.register_global_callable(js_string!("__tr"), 1, NativeFunction::from_fn_ptr(native_tr)).map_err(|e| e.to_string())?;
     ctx.register_global_callable(js_string!("__langs"), 0, NativeFunction::from_fn_ptr(native_langs)).map_err(|e| e.to_string())?;
-    ctx.register_global_callable(js_string!("__agents"), 3, NativeFunction::from_fn_ptr(native_agents)).map_err(|e| e.to_string())?;
+    ctx.register_global_callable(js_string!("__agents"), 4, NativeFunction::from_fn_ptr(native_agents)).map_err(|e| e.to_string())?;
     ctx.eval(Source::from_bytes(PRELUDE)).map_err(|e| format!("prelude: {e}"))?;
     Ok(ctx)
 }

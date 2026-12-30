@@ -15,6 +15,7 @@
     "Shows the steps of the tasks the agents report through Ced's MCP server",
     "Shows CPU usage, CPU temperature and free memory in the tab and in the status bar",
     "Reads the Claude Code, Codex and OpenCode records on this computer while the tab is open (it never changes them)",
+    "Saves the names you give to the agents",
     "Continues a closed conversation in a free terminal when you click Continue"
   ]
 }
