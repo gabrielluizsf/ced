@@ -109,6 +109,23 @@ fn a_built_in_extension_can_come_from_a_folder_with_the_same_permissions() {
     assert_eq!(live::print(&r.ext, Some(&dev)).len(), 4);
 }
 
+#[test]
+fn the_carbon_theme_comes_with_ced_and_its_colors_can_be_edited_live() {
+    let r = Rig::new("carbon");
+    let dev = r.base.join("dev");
+    let own = bundled::EXTENSIONS.iter().find(|b| b.id == "carbon").unwrap().manifest;
+    let background = |dev: Option<&PathBuf>| {
+        let mut h = ExtHost::new();
+        h.dev = dev.cloned();
+        h.load_all(&r.ext, &r.reg);
+        h.themes().into_iter().find(|t| t.0 == "carbon/carbon").unwrap().1.colors[0].clone()
+    };
+    assert_eq!(background(None), "#101112");
+    std::fs::create_dir_all(dev.join("carbon")).unwrap();
+    std::fs::write(dev.join("carbon/extension.json"), own.replace("#101112", "#0b0b0c")).unwrap();
+    assert_eq!(background(Some(&dev)), "#0b0b0c");
+}
+
 /// A resposta de um programa pedido antes da recarga não pode cair num pedido novo.
 #[test]
 fn an_answer_from_before_the_reload_is_not_mistaken_for_a_new_one() {

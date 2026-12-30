@@ -24,6 +24,7 @@ pub static EXTENSIONS: &[Bundled] = &[
     Bundled { id: "git", manifest: include_str!("../../extensions/git/extension.json"), code: include_str!("../../extensions/git/index.ts"), icon: include_str!("../../extensions/git/icon.svg") },
     Bundled { id: "docker", manifest: include_str!("../../extensions/docker/extension.json"), code: include_str!("../../extensions/docker/index.ts"), icon: include_str!("../../extensions/docker/icon.svg") },
     Bundled { id: "agents", manifest: include_str!("../../extensions/agents/extension.json"), code: include_str!("../../extensions/agents/index.ts"), icon: include_str!("../../extensions/agents/icon.svg") },
+    Bundled { id: "carbon", manifest: include_str!("../../extensions/carbon/extension.json"), code: "", icon: include_str!("../../extensions/carbon/icon.svg") },
     Bundled { id: MANAGER, manifest: include_str!("../../extensions/extensions/extension.json"), code: include_str!("../../extensions/extensions/index.ts"), icon: include_str!("../../extensions/extensions/icon.svg") },
 ];
 

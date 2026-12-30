@@ -1,0 +1,24 @@
+{
+  "id": "carbon",
+  "name": "Carbon",
+  "version": "1.0.0",
+  "author": "Ced",
+  "description": "Dark theme in carbon black, with soft and clear colors.",
+  "icon": "icon.svg",
+  "permissions": {
+    "ui": ["theme"]
+  },
+  "modifies": [
+    "Adds the Carbon theme"
+  ],
+  "themes": [{
+    "id": "carbon",
+    "name": "Carbon",
+    "colors": {
+      "background": "#101112", "panel": "#18191b", "text": "#e8e9eb", "dim": "#8b8f96",
+      "accent": "#78a9ff", "accent2": "#3ddbd9", "error": "#ff6b72", "warning": "#f1c21b",
+      "keyword": "#be95ff", "string": "#6fdc8c", "number": "#ffab6b",
+      "comment": "#70757d", "type": "#3ddbd9", "function": "#82b1ff"
+    }
+  }]
+}

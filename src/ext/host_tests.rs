@@ -89,7 +89,7 @@ fn bundled_manifests_are_valid_and_declare_permissions() {
     for b in bundled::EXTENSIONS {
         let m = manifest::parse(b.manifest).unwrap_or_else(|e| panic!("{}: {e}", b.id));
         assert_eq!(m.id, b.id);
-        assert!(m.permissions.allows_ui("panel") && !m.permissions.exec.contains("*"));
+        assert!((m.permissions.allows_ui("panel") || !m.themes.is_empty()) && !m.permissions.exec.contains("*"));
         assert!(ts::transpile(b.code, "index.ts").is_ok(), "{} compila", b.id);
     }
     assert!(manifest::parse(bundled::EXTENSIONS[0].manifest).unwrap().permissions.allows_exec("git"));
