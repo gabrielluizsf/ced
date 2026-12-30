@@ -57,6 +57,7 @@ impl App {
         self.ext.host.set_language(&self.s.language);
         self.ext.host.load_all(&registry::extensions_dir(), &self.ext.reg);
         crate::theme_list::set_extra(&self.ext.host.themes());
+        crate::file_icons::set(self.ext.host.file_icons());
         self.refresh_theme();
         self.ext.host.set_root(self.root.clone());
         let panels = self.ext.host.panels();

@@ -1,0 +1,22 @@
+{
+  "id": "icons",
+  "name": "Icons",
+  "version": "1.0.0",
+  "author": "Ced",
+  "description": "Shows the logo of each language next to its files. Logos from Devicon (MIT license).",
+  "icon": "icon.svg",
+  "permissions": {
+    "ui": ["icons"]
+  },
+  "modifies": [
+    "Replaces the letters next to the files with the logos of the languages"
+  ],
+  "icons": {
+    "c": "c.svg", "h": "c.svg",
+    "cpp": "cpp.svg", "cc": "cpp.svg", "cxx": "cpp.svg", "hpp": "cpp.svg", "hh": "cpp.svg", "hxx": "cpp.svg",
+    "rs": "rust.svg", "zig": "zig.svg", "py": "python.svg", "java": "java.svg", "go": "go.svg",
+    "ts": "typescript.svg", "mts": "typescript.svg", "tsx": "react.svg",
+    "js": "javascript.svg", "mjs": "javascript.svg", "cjs": "javascript.svg", "jsx": "react.svg",
+    "html": "html.svg", "htm": "html.svg", "css": "css.svg"
+  }
+}

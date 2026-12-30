@@ -90,6 +90,7 @@ fn collect() -> Value {
     for (name, (ids, texts)) in grammars {
         libs.push(json!({ "name": format!("{name} (syntax colors)"), "version": "", "license": ids.into_iter().collect::<Vec<_>>().join(" AND "), "url": two_face::acknowledgement::url(), "texts": texts }));
     }
+    libs.push(json!({ "name": "Devicon (language logos)", "version": "", "license": "MIT", "url": "https://github.com/devicons/devicon", "texts": [at(include_str!("../../extensions/icons/devicon-license.txt").trim().to_string())] }));
     libs.push(json!({ "name": "SQLite", "version": "", "license": "Public domain", "url": "https://sqlite.org/copyright.html", "texts": [at("SQLite is in the public domain.".into())] }));
     libs.sort_by_key(|l| (s(l, "name").to_lowercase(), s(l, "version").to_string()));
     json!({ "libs": libs, "texts": texts })

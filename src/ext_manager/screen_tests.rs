@@ -91,16 +91,20 @@ fn the_switch_asks_to_turn_off_without_opening_the_row() {
 }
 
 #[test]
-fn turned_off_extension_does_not_run_and_the_manager_always_does() {
+fn turned_off_extension_does_not_run_and_the_ones_of_the_editor_always_do() {
     let d = std::env::temp_dir().join(format!("ced-manager-off-{}", std::process::id()));
     let mut reg = Registry::load(&d.join("extensions.json"));
     reg.set_off("docker", true).unwrap();
     reg.set_off(MANAGER, true).unwrap();
+    reg.set_off("icons", true).unwrap();
     let mut h = ExtHost::new();
     h.load_all(&d.join("none"), &reg);
     let state = |id: &str| h.infos().into_iter().find(|i| i.manifest.id == id).unwrap().state;
     assert_eq!(state("docker"), State::Off);
-    assert_eq!(state(MANAGER), State::Active);
+    assert_eq!((state(MANAGER), state("icons")), (State::Active, State::Active));
+    assert!(h.file_icons().contains_key("rs"));
+    // só desenhos ou cores: nada de botão na barra de cima
+    assert!(h.panels().iter().all(|p| p.ext != "icons" && p.ext != "carbon"));
     let panels: Vec<String> = h.panels().into_iter().map(|p| p.key).collect();
     assert!(!panels.iter().any(|k| k.starts_with("docker/")), "sem botão na barra: {panels:?}");
     assert!(panels.contains(&format!("{MANAGER}/main")));

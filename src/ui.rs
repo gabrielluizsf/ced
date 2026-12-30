@@ -221,7 +221,7 @@ impl App {
                                       else { vec![Pos2::new(c.x - 2.5, c.y - 4.0), Pos2::new(c.x + 3.0, c.y), Pos2::new(c.x - 2.5, c.y + 4.0)] };
                             ui.painter().add(egui::Shape::convex_polygon(pts, t.c_dim(), Stroke::NONE));
                         }
-                        crate::icons::paint(ui.painter(), Rect::from_center_size(Pos2::new(x + 20.0, rect.center().y), Vec2::splat(16.0)), row.kind, t, phase);
+                        crate::file_icons::paint(ui, Rect::from_center_size(Pos2::new(x + 20.0, rect.center().y), Vec2::splat(16.0)), &row.path, row.kind, t, phase);
                         ui.painter().text(Pos2::new(x + 34.0, rect.center().y), Align2::LEFT_CENTER, &row.name, FontId::proportional(13.5),
                             if selected { t.c_fg() } else { with_alpha(t.c_fg(), 0.88) });
                         if resp.clicked() { acts.push(TreeAct::Activate(row.path.clone(), row.is_dir)); }
@@ -341,7 +341,7 @@ impl App {
                             if active { ui.painter().rect_filled(rect, 0.0, t.c_bg()); ui.painter().hline(rect.x_range(), rect.top() + 1.0, Stroke::new(2.0_f32, t.c_accent())); }
                             else if resp.hovered() { ui.painter().rect_filled(rect, 0.0, t.c_hover()); }
                             let kind = crate::icons::kind_for(&d.path, false, false);
-                            crate::icons::paint(ui.painter(), Rect::from_center_size(Pos2::new(rect.left() + 14.0, rect.center().y), Vec2::splat(16.0)), kind, t, 0.0);
+                            crate::file_icons::paint(ui, Rect::from_center_size(Pos2::new(rect.left() + 14.0, rect.center().y), Vec2::splat(16.0)), &d.path, kind, t, 0.0);
                             ui.painter().galley(Pos2::new(rect.left() + 26.0, rect.center().y - galley.size().y / 2.0), galley.clone(), if active { t.c_fg() } else { t.c_dim() });
                             let xr = Rect::from_center_size(Pos2::new(rect.right() - 11.0, rect.center().y), Vec2::splat(16.0));
                             let over_x = ui.input(|inp| inp.pointer.hover_pos()).is_some_and(|p| xr.contains(p)) && resp.hovered();

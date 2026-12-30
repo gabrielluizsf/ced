@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 
 /// Partes do app que uma extensão pode alterar (`permissions.ui`).
-pub const UI_PARTS: &[&str] = &["panel", "status", "language", "theme"];
+pub const UI_PARTS: &[&str] = &["panel", "status", "language", "theme", "icons"];
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Permissions {
@@ -37,7 +37,7 @@ pub struct Manifest {
     pub version: String,
     pub description: String,
     pub author: String,
-    /// Vazio: a extensão só traz temas, sem código.
+    /// Vazio: a extensão só traz temas ou ícones, sem código.
     pub main: String,
     pub icon: Option<String>,
     pub permissions: Permissions,
@@ -45,6 +45,8 @@ pub struct Manifest {
     pub modifies: Vec<String>,
     /// Temas que entram na lista de temas (pedem `ui: ["theme"]`).
     pub themes: Vec<super::themes::ThemeSpec>,
+    /// Final do nome do arquivo -> desenho dele (pede `ui: ["icons"]`).
+    pub icons: std::collections::BTreeMap<String, String>,
     /// Idioma em que a extensão foi escrita (opcional; vence a detecção automática).
     pub language: Option<String>,
 }
@@ -102,6 +104,7 @@ impl Permissions {
         }
         if self.allows_ui("status") { v.push(line(Risk::Info, tr_mark("Write messages in the status bar"), &[])); }
         if self.allows_ui("theme") { v.push(line(Risk::Info, tr_mark("Add color themes to the theme list (you choose when to use them)"), &[])); }
+        if self.allows_ui("icons") { v.push(line(Risk::Info, tr_mark("Change the icons of the files in the tree, the tabs and the search"), &[])); }
         if self.allows_ui("language") { v.push(line(Risk::Warn, tr_mark("Add languages and words and switch the editor language: translated texts, including warnings and permission requests, may become the ones it provides"), &[])); }
         if v.is_empty() { v.push(line(Risk::Info, tr_mark("No permissions: it runs no programs and does not change the interface"), &[])); }
         v.sort_by(|a, b| b.risk.cmp(&a.risk));
@@ -147,8 +150,9 @@ pub fn parse(json: &str) -> Result<Manifest, String> {
     let name = str_field(&v, "name")?;
     if name.is_empty() { return Err(tr("extension.json: \"name\" is missing").into()); }
     let themes = super::themes::parse(v.get("themes"))?;
-    let main = { let m = str_field(&v, "main")?; if m.is_empty() && themes.is_empty() { "index.ts".to_string() } else { m } };
-    if main.is_empty() { /* só temas */ } else if !simple_name(&main) || !(main.ends_with(".ts") || main.ends_with(".js")) {
+    let icons = super::file_icons::parse(v.get("icons"))?;
+    let main = { let m = str_field(&v, "main")?; if m.is_empty() && themes.is_empty() && icons.is_empty() { "index.ts".to_string() } else { m } };
+    if main.is_empty() { /* só temas ou ícones */ } else if !simple_name(&main) || !(main.ends_with(".ts") || main.ends_with(".js")) {
         return Err(tr("extension.json: \"main\" must be a .ts/.js file at the extension root").into());
     }
     let icon = { let i = str_field(&v, "icon")?; if i.is_empty() { None } else { Some(i) } };
@@ -197,13 +201,14 @@ pub fn parse(json: &str) -> Result<Manifest, String> {
     };
     if modifies.is_empty() { return Err(tr("extension.json: \"modifies\" must list what the extension changes in the app (at least one line)").into()); }
     if !themes.is_empty() && !p.allows_ui("theme") { return Err(tr("permissions: \"themes\" requires \"ui\": [\"theme\"]").into()); }
+    if !icons.is_empty() && !p.allows_ui("icons") { return Err(tr("permissions: \"icons\" requires \"ui\": [\"icons\"]").into()); }
 
     let language = Some(str_field(&v, "language")?).filter(|l| !l.is_empty());
     if language.as_ref().is_some_and(|l| l.len() > 12 || !l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')) {
         return Err(tr("extension.json: \"language\" must be a language code (e.g. \"zh\")").into());
     }
 
-    Ok(Manifest { themes, language, id, name, version: { let s = str_field(&v, "version")?; if s.is_empty() { "0.0.0".into() } else { s } },
+    Ok(Manifest { themes, icons, language, id, name, version: { let s = str_field(&v, "version")?; if s.is_empty() { "0.0.0".into() } else { s } },
         description: str_field(&v, "description")?, author: str_field(&v, "author")?, main, icon, permissions: p, modifies })
 }
 

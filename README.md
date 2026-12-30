@@ -113,6 +113,16 @@ A theme needs no code: a repository with just this `extension.json` adds it to t
 - Text that cannot be read over the background is refused, with the name of the color.
 - If you remove the extension, Ced goes back to the first theme.
 
+### File icons as an extension
+
+The built-in **Icons** extension shows the logo of each language next to its files (it is part of the editor and cannot be turned off). Yours can add or replace icons, also without code: declare `"ui": ["icons"]` and list which drawing each file name ending uses, with the `.svg` files next to the `extension.json`:
+
+```json
+"icons": { "rs": "rust.svg", "toml": "gear.svg" }
+```
+
+The drawings can only have shapes and colors (no images, text, styles or `<use>`), up to 64 KiB each.
+
 ### Create an extension with Claude Code
 
 `ced --install` also adds the **ced-extension-creator** skill to Claude Code (in `~/.claude/skills`). Just ask, in any project:

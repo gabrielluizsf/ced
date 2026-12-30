@@ -18,6 +18,10 @@ pub fn check(dir: &Path) -> Result<String, String> {
     let mut lines = vec![format!("{} v{} ({})", m.name, m.version, m.id)];
     lines.extend(m.permissions.lines().into_iter().map(|l| format!("asks:   {}", l.original)));
     lines.extend(m.themes.iter().map(|t| format!("theme:  {}", t.name)));
+    if !m.icons.is_empty() { lines.push(format!("icons:  {}", m.icons.keys().cloned().collect::<Vec<_>>().join(", "))); }
+    for i in m.icons.values() {
+        match file(i).map(|s| super::file_icons::safe(&s)) { None => problems.push(format!("the icon «{i}» is not in the folder")), Some(Err(e)) => problems.push(format!("the icon «{i}»: {e}")), Some(Ok(())) => {} }
+    }
     let mut host = ExtHost::new();
     host.add(m, &code, HashMap::new(), true, None, None);
     host.set_root(Some(dir.to_string_lossy().into_owned()));

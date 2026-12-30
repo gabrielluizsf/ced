@@ -21,6 +21,7 @@ pub mod graph_layout;
 mod host_tests;
 #[cfg(test)]
 mod git_tree_tests;
+pub mod file_icons;
 pub mod icons;
 pub mod install;
 #[cfg(test)]
@@ -314,7 +315,7 @@ impl ExtHost {
             return;
         }
         if m.main.is_empty() {
-            // só temas: não há código para executar
+            // só temas ou ícones: não há código para executar
             let mut texts = literals::Literals::default();
             for t in [&m.name, &m.description].into_iter().chain(&m.modifies) { texts.add(t); }
             self.translator.borrow_mut().add(&m.id, texts, m.language.clone());
@@ -559,9 +560,7 @@ impl ExtHost {
         for b in bundled::EXTENSIONS {
             match manifest::parse(b.manifest) {
                 Ok(m) => {
-                    let (m, code, icon) = self.dev.as_ref().and_then(|d| b.from_dir(d, &m)).unwrap_or_else(|| (m, b.code.into(), b.icon.into()));
-                    let mut assets = HashMap::new();
-                    assets.insert(m.icon.clone().unwrap_or_else(|| "icon.svg".into()), icon);
+                    let (m, code, assets) = self.dev.as_ref().and_then(|d| b.from_dir(d, &m)).unwrap_or_else(|| (m, b.code.into(), b.assets()));
                     let off = reg.is_off(&m.id).then_some(State::Off);
                     self.add(m, &code, assets, true, None, off);
                 }
@@ -586,7 +585,7 @@ impl ExtHost {
             let stopped = blocked.map(State::Blocked).or_else(|| reg.is_off(&m.id).then_some(State::Off));
             let code = std::fs::read_to_string(p.join(&m.main)).unwrap_or_default();
             let mut assets = HashMap::new();
-            if let Some(i) = &m.icon { if let Ok(s) = std::fs::read_to_string(p.join(i)) { assets.insert(i.clone(), s); } }
+            for i in m.icon.iter().chain(m.icons.values()) { if let Ok(s) = std::fs::read_to_string(p.join(i)) { assets.insert(i.clone(), s); } }
             self.add(m, &code, assets, false, Some(p), stopped);
         }
     }

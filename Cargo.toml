@@ -22,6 +22,8 @@ pulldown-cmark = { version = "0.12", default-features = false }
 alacritty_terminal = "0.24"
 # Ícones SVG (resvg, Rust puro) — arquivos em assets/icons/ embutidos no binário
 egui_extras = { version = "0.31", default-features = false, features = ["svg"] }
+# a mesma versão e opções que o egui_extras usa (sem fontes nem fotos): confere os desenhos das extensões
+resvg = { version = "0.37", default-features = false }
 # Observação de arquivos (árvore e recarga de documentos)
 notify = "7"
 # Gerenciamento de arquivos
@@ -69,6 +71,3 @@ opt-level = 2
 [profile.dev.package.ab_glyph_rasterizer]
 opt-level = 2
 
-[dev-dependencies]
-# mesma versão que o egui_extras usa para os ícones SVG: o teste rasteriza cada ícone
-resvg = "0.37"

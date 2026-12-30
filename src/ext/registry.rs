@@ -30,8 +30,8 @@ impl Registry {
         r
     }
 
-    /// Desligada pelo usuário. A que gerencia as outras nunca está.
-    pub fn is_off(&self, id: &str) -> bool { id != super::bundled::MANAGER && self.off.contains(id) }
+    /// Desligada pelo usuário. As que fazem parte do editor nunca estão.
+    pub fn is_off(&self, id: &str) -> bool { !super::bundled::always_on(id) && self.off.contains(id) }
 
     pub fn set_off(&mut self, id: &str, off: bool) -> std::io::Result<()> {
         if off { self.off.insert(id.to_string()); } else { self.off.remove(id); }

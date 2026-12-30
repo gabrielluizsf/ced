@@ -1,7 +1,7 @@
 //! O que uma extensão faz, o que pode fazer, de onde veio, e o botão de remover.
 use super::{key_of, switch, tool, Act};
 use crate::app::App;
-use crate::ext::bundled::MANAGER;
+use crate::ext::bundled::always_on;
 use crate::ext::manifest::Risk;
 use crate::ext::translator::both;
 use crate::ext::{ExtInfo, State};
@@ -76,7 +76,7 @@ impl App {
                 title(ui, tr("Source"), t);
                 ui.add(egui::Label::new(RichText::new(&g.source).size(13.0).color(t.c_dim())).wrap());
             }
-            if m.id != MANAGER || !i.bundled { self.ext_detail_foot(ui, i, act); }
+            if !always_on(&m.id) || !i.bundled { self.ext_detail_foot(ui, i, act); }
         });
     }
 

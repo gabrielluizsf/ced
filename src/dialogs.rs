@@ -99,7 +99,7 @@ impl App {
                         if i == self.search.sel { ui.painter().rect_filled(rect, 4.0, t.c_select()); }
                         else if resp.hovered() { ui.painter().rect_filled(rect, 4.0, t.c_hover()); }
                         let kind = crate::icons::kind_for(&h.path, false, false);
-                        crate::icons::paint(ui.painter(), egui::Rect::from_center_size(Pos2::new(rect.left() + 14.0, rect.center().y), Vec2::splat(16.0)), kind, t, 0.0);
+                        crate::file_icons::paint(ui, egui::Rect::from_center_size(Pos2::new(rect.left() + 14.0, rect.center().y), Vec2::splat(16.0)), &h.path, kind, t, 0.0);
                         let mut job = LayoutJob::default();
                         let f = |c: Color32| TextFormat { font_id: FontId::proportional(13.0), color: c, ..Default::default() };
                         if h.by_name { job.append(&h.rel, 0.0, f(t.c_fg())); }

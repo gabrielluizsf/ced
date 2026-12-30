@@ -1,7 +1,7 @@
 //! A coluna da esquerda: busca, filtro e uma linha por extensão.
 use super::{key_of, line, listed, switch, Act, Only};
 use crate::app::App;
-use crate::ext::bundled::MANAGER;
+use crate::ext::bundled::always_on;
 use crate::ext::render::paint_icon;
 use crate::ext::{ExtInfo, State};
 use crate::i18n::tr;
@@ -70,8 +70,8 @@ impl App {
         let mut right = rect.right() - 12.0;
         match &i.state {
             State::Failed(_) | State::Blocked(_) => { paint_icon(ui, Pos2::new(right - 8.0, mid), "alert", if matches!(i.state, State::Failed(_)) { t.c_err() } else { t.c_warn() }, 16.0); right -= 26.0; }
-            // a que gerencia as outras fica sempre ligada
-            _ if i.manifest.id == MANAGER => {}
+            // as que fazem parte do editor ficam sempre ligadas
+            _ if always_on(&i.manifest.id) => {}
             _ => {
                 let r = Rect::from_center_size(Pos2::new(right - switch::SIZE.x / 2.0, mid), switch::SIZE);
                 if switch::show(ui, r, Id::new(("ext-switch", key_of(i))), !off, t) { *act = Some(Act::Turn(i.manifest.id.clone(), off)); }
