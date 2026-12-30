@@ -15,6 +15,12 @@ jobs:
       # Nenhum pacote -dev de sistema: o build é só `cargo`.
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - name: Developer name in the .exe
+        if: runner.os == 'Windows'
+        run: |
+          $v = (Get-Item target/release/ced.exe).VersionInfo
+          $v | Format-List CompanyName, ProductName, FileVersion
+          if ($v.CompanyName -ne "gabrielluizsf") { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: ced-${{ matrix.os }}

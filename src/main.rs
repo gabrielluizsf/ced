@@ -11,6 +11,11 @@ mod titlebar; mod window_edges; mod fullscreen; mod theme_list; mod brand; mod t
 #[cfg(windows)]
 mod dll_search;
 #[cfg(test)]
+#[path = "../build/winres.rs"]
+mod winres;
+#[cfg(test)]
+mod winres_tests;
+#[cfg(test)]
 mod md_table_tests;
 #[cfg(test)]
 mod claude_skill_tests;
