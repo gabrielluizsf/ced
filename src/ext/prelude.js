@@ -36,6 +36,7 @@
     setInput: function (id, value) { inputs[id] = String(value); out('setInput', { id: id, value: String(value) }); },
     open: function (id) { out('open', { id: id }); },
     setStatusItem: function (node) { out('statusItem', { node: node || null }); },
+    setPanelBadge: function (text) { out('panelBadge', { text: text == null ? '' : String(text) }); },
   };
 
   // uma passada só: um valor com {outro} dentro não é expandido de novo
