@@ -143,6 +143,8 @@ interface Ced {
     registerPanel(def: PanelDef): void;
     /** Mantém um componente na barra de status (null tira). Exige ui:"status". */
     setStatusItem(node: Node | null): void;
+    /** Mostra um contador circular no botão da extensão. Exige ui:"panel". */
+    setPanelBadge(text: string | number | null): void;
     /** Redesenha o painel. */
     refresh(id?: string): void;
     input(id: string): string;
