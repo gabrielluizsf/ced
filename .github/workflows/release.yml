@@ -15,7 +15,7 @@ jobs:
           - { os: windows-latest, asset: ced-windows-x86_64.zip, pack: "Compress-Archive -Path target/release/ced.exe -DestinationPath ced-windows-x86_64.zip" }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --locked
       - run: cargo build --release --locked
