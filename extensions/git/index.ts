@@ -115,11 +115,12 @@ async function load(): Promise<void> {
   S.busy = true;
   try {
     const root = ced.workspace.root;
-    if (!root) { S.repo = false; S.noRepoYet = false; S.notRepo = t('Open a folder to use Git.'); return; }
+    if (!root) { S.repo = false; S.noRepoYet = false; S.notRepo = t('Open a folder to use Git.'); ced.ui.setPanelBadge(''); return; }
     const st = await git('status', '--porcelain=v2', '--branch', '-z');
-    if (!st.ok) { S.repo = false; S.noRepoYet = st.stderr.indexOf('not a git repository') >= 0; S.notRepo = S.noRepoYet ? t('This folder is not a Git repository yet.') : st.stderr.trim(); return; }
+    if (!st.ok) { S.repo = false; S.noRepoYet = st.stderr.indexOf('not a git repository') >= 0; S.notRepo = S.noRepoYet ? t('This folder is not a Git repository yet.') : st.stderr.trim(); ced.ui.setPanelBadge(''); return; }
     S.repo = true; S.notRepo = '';
     parseStatus(st.stdout);
+    ced.ui.setPanelBadge(S.files.length ? String(S.files.length) : '');
     const which = S.allBranches ? ['--branches', '--remotes', '--tags'] : [];
     const [lg, br, sh, mg, hd] = await Promise.all([
       git('log', '-n', '80', '--format=%H%x1f%h%x1f%an%x1f%cr%x1f%s%x1f%D%x1f%P%x1e', 'HEAD', ...which, '--'),
@@ -385,3 +386,5 @@ ced.ui.registerPanel({
     stashDrop: (r: string) => run(t('stash discarded'), 'stash', 'drop', r),
   },
 });
+
+void load();
