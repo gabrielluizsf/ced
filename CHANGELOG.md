@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.0
+
+### New
+
+- **git:** show changed file count in navbar
+- **ext:** propagate panel badge state
+- **ext:** add panel badge API
+- **ui:** render extension badges
+- **ui:** center navbar actions
+
+### Fixed
+
+- **ui:** support draggable icon buttons
+- **theme:** keep egui color mode aligned
+
 ## v0.2.0
 
 ### New
