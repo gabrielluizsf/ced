@@ -357,9 +357,9 @@ impl App {
         self.need_title = true;
         self.ext_root_changed();
         for i in 0..self.docs.len() { self.lsp_attach(i); }
-        let cd = format!("{}\n", quote_path_for_cd(&path));
+        let cd = crate::terminal::typed(cfg!(windows), &quote_path_for_cd(&path));
         // um terminal ocupado receberia o texto dentro do programa que está rodando
-        for p in self.panes.values() { if p.started() && p.jobs().is_empty() { p.write(cd.clone().into_bytes()); } }
+        for p in self.panes.values() { if p.started() && p.jobs().is_empty() { p.write(cd.clone()); } }
         self.status(tr_args("Folder opened: {path}", &[("path", &path)]));
     }
 

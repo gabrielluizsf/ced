@@ -106,6 +106,13 @@ struct Live {
     ch: f32,
 }
 
+/// `text` seguido de Enter, como o shell espera. No Windows o Enter é `\r`: com `\n` o cmd.exe só escreve o
+/// comando na tela e não o executa.
+pub fn typed(windows: bool, text: &str) -> Vec<u8> {
+    let line = format!("{text}\n");
+    if windows { line.replace("\r\n", "\n").replace('\n', "\r") } else { line }.into_bytes()
+}
+
 /// Comando do F5/Run esperando o prompt (o tty descarta entrada pendente quando o shell recém-aberto ainda não lê).
 struct Pending { cmd: String, quiet_at: Option<Instant>, max_at: Instant }
 
@@ -198,9 +205,9 @@ impl Pane {
             if woke { p.quiet_at = Some(Instant::now() + Duration::from_millis(200)); }
             let now = Instant::now();
             if p.quiet_at.is_some_and(|q| now >= q) || now >= p.max_at {
-                let line = format!("{}\n", p.cmd);
+                let line = typed(cfg!(windows), &p.cmd);
                 self.pending = None;
-                self.write(line.into_bytes());
+                self.write(line);
             }
         }
         self.clipboard.take()
@@ -565,6 +572,14 @@ mod tests {
         child.kill().unwrap();
         let _ = child.wait();
         assert!(!jobs_of(me).iter().any(|c| c.starts_with("sleep 30")), "zumbi/encerrado não conta");
+    }
+
+    #[test]
+    fn a_command_ends_with_the_enter_of_each_system() {
+        assert_eq!(typed(false, "make"), b"make\n");
+        assert_eq!(typed(true, "make"), b"make\r");
+        assert_eq!(typed(true, "cd x\nmake"), b"cd x\rmake\r");
+        assert_eq!(typed(true, "cd x\r\nmake"), b"cd x\rmake\r", "um Enter por linha");
     }
 
     #[test]
