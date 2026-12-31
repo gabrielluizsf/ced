@@ -55,6 +55,14 @@ pub fn button(ui: &mut Ui, icon: Icon, tip: &str, t: &Theme, selected: bool) -> 
     sized_button(ui, icon, tip, t, selected, 28.0, 16.0)
 }
 
+pub fn drag_button(ui: &mut Ui, icon: Icon, tip: &str, t: &Theme) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::click_and_drag());
+    let resp = resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
+    if resp.hovered() { ui.painter().rect_filled(rect, 5.0, t.c_hover()); }
+    paint(ui, rect, icon, if resp.hovered() { t.c_fg() } else { t.c_dim() }, 16.0);
+    resp
+}
+
 pub fn sized_button(ui: &mut Ui, icon: Icon, tip: &str, t: &Theme, selected: bool, side: f32, glyph: f32) -> Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
     let resp = resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
