@@ -12,6 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+      - name: Version number script
+        if: runner.os == 'Linux'
+        run: python3 .github/scripts/test_next_version.py
       # Nenhum pacote -dev de sistema: o build é só `cargo`.
       - run: cargo test --locked
       - run: cargo build --release --locked

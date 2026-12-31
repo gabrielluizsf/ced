@@ -1,12 +1,36 @@
-# Gera os arquivos que o install.sh e o install.ps1 baixam. Dispara ao enviar uma tag de versão (ex.: v0.1.0).
+# A cada envio para a main, lança uma versão se houver o que lançar. O número e as novidades saem das mensagens dos
+# commits desde a última: feat = 0.X.0, fix ou perf = 0.0.X (regras em next_version.py). Testa, gera os arquivos que
+# o install.sh e o install.ps1 baixam e só então publica.
 name: Release
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: release
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: version
+        run: python3 .github/scripts/next_version.py
+      - if: steps.version.outputs.tag
+        uses: actions/upload-artifact@v4
+        with:
+          name: version-files
+          path: |
+            Cargo.toml
+            Cargo.lock
+            CHANGELOG.md
+            notes.md
   build:
+    needs: prepare
+    if: needs.prepare.outputs.tag
     strategy:
       matrix:
         include:
@@ -16,6 +40,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      # o programa já sai com o número novo
+      - uses: actions/download-artifact@v4
+        with: { name: version-files }
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --locked
       - run: cargo build --release --locked
@@ -23,14 +50,34 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.asset }}", path: "${{ matrix.asset }}", if-no-files-found: error }
   publish:
-    needs: build
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
-        with: { merge-multiple: true }
-      - run: sha256sum ced-linux-x86_64.tar.gz ced-windows-x86_64.zip > SHA256SUMS
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes ced-linux-x86_64.tar.gz ced-windows-x86_64.zip SHA256SUMS
+        with: { name: version-files }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "ced-*", merge-multiple: true, path: dist }
+      - run: cd dist && sha256sum ced-linux-x86_64.tar.gz ced-windows-x86_64.zip > SHA256SUMS
+      # Só agora, com tudo testado, a versão entra no repositório.
+      - id: push
+        run: |
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "::notice::main has newer commits: the next run releases them all together"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.toml Cargo.lock CHANGELOG.md
+          git diff --cached --quiet || git commit -m "chore(release): $TAG"
+          git tag "$TAG"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
+          echo "done=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.push.outputs.done
+        run: gh release create "$TAG" --verify-tag --repo "$GITHUB_REPOSITORY" --title "Ced $TAG" --notes-file notes.md dist/ced-linux-x86_64.tar.gz dist/ced-windows-x86_64.zip dist/SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}
