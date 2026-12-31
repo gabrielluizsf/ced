@@ -1,0 +1,6 @@
+# Texto sempre com \n, também no Windows: vários arquivos entram no programa e os testes os comparam.
+* text=auto eol=lf
+*.gif binary
+*.ico binary
+*.png binary
+*.zip binary
