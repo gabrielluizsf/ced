@@ -216,7 +216,7 @@ mod tests {
         #[cfg(unix)]
         { use std::os::unix::fs::PermissionsExt; assert_eq!(fs::metadata(&p.bin).unwrap().permissions().mode() & 0o111, 0o111, "executável"); }
         let desk = fs::read_to_string(&p.desktop).unwrap();
-        assert!(desk.contains(&format!("Exec=\"{}\" %F", p.bin.display())), "{desk}");
+        assert!(desk.contains(&format!("Exec={} %F", desktop_quote(&p.bin.to_string_lossy()))), "{desk}");
         assert_eq!(&fs::read(&p.icon).unwrap()[1..4], b"PNG");
         assert_eq!(r.lines.len(), 3);
         // reinstalar por cima funciona e instalar a partir do próprio binário instalado não quebra

@@ -435,10 +435,11 @@ mod tests {
 
     #[test]
     fn target_shapes() {
+        let local = |p: &str| if cfg!(windows) { p.replace('/', "\\") } else { p.to_string() };
         let loc = json!({"uri":"file:///a/b.c","range":{"start":{"line":3,"character":4},"end":{"line":3,"character":9}}});
-        assert_eq!(parse_targets(&loc), vec![Target { path: "/a/b.c".into(), line: 3, col: 4 }]);
+        assert_eq!(parse_targets(&loc), vec![Target { path: local("/a/b.c"), line: 3, col: 4 }]);
         let link = json!([{"targetUri":"file:///x.rs","targetRange":{"start":{"line":1,"character":0},"end":{"line":9,"character":0}},"targetSelectionRange":{"start":{"line":2,"character":7},"end":{"line":2,"character":9}}}]);
-        assert_eq!(parse_targets(&link), vec![Target { path: "/x.rs".into(), line: 2, col: 7 }], "prefere o selectionRange");
+        assert_eq!(parse_targets(&link), vec![Target { path: local("/x.rs"), line: 2, col: 7 }], "prefere o selectionRange");
         assert!(parse_targets(&Value::Null).is_empty());
     }
 
@@ -484,7 +485,9 @@ while True:
         let script = dir.join("fake.py");
         std::fs::write(&script, FAKE).unwrap();
         let (tx, rx) = mpsc::channel();
-        let lsp = Lsp::new(&format!("{py} \"{}\"", script.display()), dir.to_str().unwrap(), 7, tx, Arc::new(|| {})).unwrap();
+        // direto, sem shell, como o Ced inicia os servidores de verdade
+        let launch = crate::lsp_launch::Launch { program: py.into(), args: vec![script.to_string_lossy().into_owned()], env: vec![], options: Value::Null };
+        let lsp = Lsp::launch(&launch, dir.to_str().unwrap(), 7, tx, Arc::new(|| {})).unwrap();
         assert_eq!(lsp.name, py);
         assert!(matches!(recv(&rx), Event::Ready));
         assert!(lsp.is_ready() && !lsp.has_failed());

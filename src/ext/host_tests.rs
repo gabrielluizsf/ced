@@ -78,6 +78,8 @@ pub(super) fn repo(n: &str) -> PathBuf {
     git(&d, &["init", "-q", "-b", "main"]);
     git(&d, &["config", "user.email", "t@t.t"]);
     git(&d, &["config", "user.name", "Teste"]);
+    // o Git do Windows pode vir configurado para trocar os fins de linha
+    git(&d, &["config", "core.autocrlf", "false"]);
     std::fs::write(d.join("a.txt"), "um\n").unwrap();
     git(&d, &["add", "."]);
     git(&d, &["commit", "-q", "-m", "primeiro"]);
