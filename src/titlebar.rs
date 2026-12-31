@@ -4,11 +4,10 @@ use crate::fullscreen;
 use crate::i18n::tr;
 use crate::svgicons::{self, Icon};
 use crate::theme::Theme;
-use eframe::egui::{self, Align2, Color32, CursorIcon, Id, PointerButton, Pos2, Rect, Sense, Ui, Vec2, ViewportCommand};
+use eframe::egui::{self, Color32, CursorIcon, Id, PointerButton, Rect, Sense, Ui, Vec2, ViewportCommand};
 
 pub const NATIVE_FRAME: bool = cfg!(target_os = "macos");
 /// Menor largura em que o título ainda vale a pena.
-const MIN_TITLE: f32 = 60.0;
 
 pub fn window_title(root: Option<&str>) -> String {
     match root { Some(r) => format!("ced — {}", crate::platform::file_name(r)), None => "ced".to_string() }
@@ -33,21 +32,13 @@ pub fn drag_region(ui: &Ui, rect: Rect, id: &str) {
 }
 
 /// O que sobra da barra entre os botões: arrasta a janela e mostra o título no meio.
-pub fn free_area(ui: &Ui, t: &Theme, title: &str, margin_y: f32) {
+pub fn free_area(ui: &Ui, _t: &Theme, _title: &str, margin_y: f32) {
     if NATIVE_FRAME { return; }
     let free = ui.available_rect_before_wrap();
     if free.width() <= 0.0 { return; }
     let y = ui.min_rect().y_range().expand(margin_y);
     let rect = Rect::from_x_y_ranges(free.x_range(), y);
     drag_region(ui, rect, "titlebar-free");
-    let width = rect.width() - 16.0;
-    if width < MIN_TITLE { return; }
-    let color = if ui.input(|i| i.viewport().focused.unwrap_or(true)) { t.c_fg() } else { t.c_dim() };
-    let mut job = egui::text::LayoutJob::simple_singleline(title.to_owned(), egui::FontId::proportional(12.5), color);
-    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
-    let galley = ui.fonts(|f| f.layout_job(job));
-    let pos: Pos2 = Align2::CENTER_CENTER.anchor_size(rect.center(), galley.size()).min;
-    ui.painter().galley(pos, galley, color);
 }
 
 /// Minimizar, maximizar/restaurar (ou sair da tela cheia) e fechar. Chamar num layout da direita para a esquerda.
