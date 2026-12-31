@@ -77,7 +77,7 @@ fn icons_are_dragged_across_the_bar_and_stay_there() {
     r.button(to, false);
     r.frame(vec![]);
     assert_eq!(r.seen(), ["open_folder", "|", "theme", "open_file", "settings"], "para o outro lado do título");
-    std::fs::remove_dir_all(&r.dir).unwrap();
+    let _ = std::fs::remove_dir_all(&r.dir);
 }
 
 #[test]
@@ -95,6 +95,21 @@ fn a_click_still_clicks_and_escape_gives_up() {
     r.button(p, true);
     r.button(p, false);
     assert!(matches!(r.app.modal, Some(Modal::Settings)));
+    let _ = std::fs::remove_dir_all(&r.dir);
+}
+
+#[test]
+fn open_buttons_keep_clicking_after_becoming_draggable() {
+    let mut r = Rig::new("open-buttons");
+    for id in ["open_file", "open_folder"] {
+        let p = r.at(id);
+        r.frame(vec![Event::PointerMoved(p)]);
+        r.button(p, true);
+        r.button(p, false);
+        assert!(matches!(r.app.modal, Some(Modal::Pick(_))), "{id} must open its picker");
+        r.app.modal = None;
+        r.frame(vec![]);
+    }
     let _ = std::fs::remove_dir_all(&r.dir);
 }
 
