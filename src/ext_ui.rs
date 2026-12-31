@@ -9,7 +9,7 @@ use crate::ext::translator::both;
 use crate::ext::{ExtHost, Out};
 use crate::i18n::{tr, tr_args};
 use crate::theme::mixc;
-use eframe::egui::{self, Align2, Color32, Key, RichText, Sense, Vec2};
+use eframe::egui::{self, Align2, Color32, Key, Rect, RichText, Sense, Vec2};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -69,7 +69,7 @@ impl App {
         self.ext_pump();
     }
 
-    pub fn ext_root_changed(&mut self) { self.ext.host.set_root(self.root.clone()); }
+    pub fn ext_root_changed(&mut self) { self.ext.host.set_root(self.root.clone()); self.ext.host.root_changed(); self.ext_pump(); }
 
     pub fn ext_fs_event(&mut self) { self.ext.fs_at = Some(Instant::now() + Duration::from_millis(400)); }
 
@@ -186,12 +186,17 @@ impl App {
         let p = self.ext.host.panels().into_iter().find(|p| p.key == key)?;
         if self.root.is_none() && self.ext_needs_folder(&p.key) { return None; }
         let svg = self.ext.host.asset(&p.ext, &p.icon)?;
-        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::click());
         let resp = resp.on_hover_text(&p.tooltip).on_hover_cursor(egui::CursorIcon::PointingHand);
         let open = self.ext.host.open_key() == Some(p.key.as_str()) || self.ext.host.is_docked(&p.key);
         if open { ui.painter().rect_filled(rect, 5.0, t.c_select()); } else if resp.hovered() { ui.painter().rect_filled(rect, 5.0, t.c_hover()); }
         let tint = if open || resp.hovered() { t.c_fg() } else { t.c_dim() };
         crate::crisp::icon(ui, &format!("ext-btn-{}", p.key.replace('/', "-")), svg.into_bytes(), tint, rect.center(), 16.0);
+        if !p.badge.is_empty() {
+            let badge = Rect::from_center_size(rect.right_top() + Vec2::new(-1.0, 7.0), Vec2::splat(12.0));
+            ui.painter().circle_filled(badge.center(), 6.0, t.c_accent());
+            ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, &p.badge, egui::FontId::proportional(9.0), t.c_bg());
+        }
         Some(resp)
     }
 
