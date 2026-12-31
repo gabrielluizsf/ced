@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0
+
+### New
+
+- **update:** update Ced from its own window
+- **picker:** open a file from its own button
+- complete top bar controls and agent editor tools
+
 ## v0.1.0
 
 The first version of Ced, the code editor you make your own, for Linux and Windows.
