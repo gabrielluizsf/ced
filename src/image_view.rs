@@ -32,7 +32,7 @@ pub enum Go { Prev, Next }
 /// Vizinha na pasta, dando a volta.
 pub fn neighbour(path: &str, go: &Go) -> Option<String> {
     let v = image_file::siblings(path);
-    let i = v.iter().position(|p| p == path)?;
+    let i = image_file::place(&v, path)?;
     let n = v.len();
     (n > 1).then(|| v[match go { Go::Next => (i + 1) % n, Go::Prev => (i + n - 1) % n }].clone())
 }
@@ -41,7 +41,7 @@ fn load(path: &str, side: usize) -> Result<Loaded, String> {
     let data = image_file::read(Path::new(path))?;
     let (p, format) = image_file::decode(&data, path)?;
     let all = image_file::siblings(path);
-    let place = (all.iter().position(|x| x == path).map_or(0, |i| i + 1), all.len());
+    let place = (image_file::place(&all, path).map_or(0, |i| i + 1), all.len());
     Ok(Loaded { w: p.w, h: p.h, format, bytes: data.len() as u64, place, pixels: image_file::shrink(p, side) })
 }
 

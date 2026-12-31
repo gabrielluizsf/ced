@@ -80,6 +80,9 @@ pub fn siblings(path: &str) -> Vec<String> {
     v
 }
 
+/// Posição de `path` entre as vizinhas. Compara como caminho: no Windows, `C:/a/b.png` e `C:\a\b.png` são o mesmo arquivo.
+pub fn place(all: &[String], path: &str) -> Option<usize> { all.iter().position(|p| Path::new(p) == Path::new(path)) }
+
 #[cfg(test)]
 mod tests {
     use super::*;
