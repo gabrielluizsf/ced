@@ -42,6 +42,7 @@ pub enum Msg {
     ExtFetched(Result<crate::ext::install::Package, String>),
     /// Mudou um arquivo de alguma extensão.
     ExtFiles,
+    Update(crate::update::Event),
     /// Terminou de mover para outro disco.
     Moved { from: String, to: String, result: Result<(), String> },
     /// Pedido de um agente (servidor MCP).
@@ -83,6 +84,8 @@ pub enum Modal {
     HtmlRun(String),
     Folder(PickerState),
     Settings,
+    /// O programa novo já está no lugar: reiniciar agora?
+    Restart,
     Ext(String),
     Targets(Vec<lsp::Target>),
 }
@@ -165,6 +168,7 @@ pub struct App {
     pub allow_close: bool,
     pub need_title: bool,
     pub ext: crate::ext_ui::ExtState,
+    pub update: crate::update::Step,
     /// Arquivos de fora esperando a posição do mouse.
     pub dropped: Option<crate::file_drop::Dropped>,
     /// Agentes esperando uma foto da janela.
@@ -195,7 +199,7 @@ impl App {
             layout: Layout::new(), panes: HashMap::new(), active_term: 1, term_visible: false, term_height: 260.0, drag_term: None,
             modal: None, search: SearchState::default(), popup: None, comp: None, hover_track: None, popup_rect: None, last_cursor_pos: None,
             licenses: crate::licenses::view::LicensesState::new(), capturing: None, key_msg: String::new(), icon_phase_t0: Instant::now(),
-            tx, rx, wake, focus_prev: true, allow_close: false, need_title: true, ext: crate::ext_ui::ExtState::new(), dropped: None, shots: Vec::new(),
+            tx, rx, wake, focus_prev: true, allow_close: false, need_title: true, ext: crate::ext_ui::ExtState::new(), dropped: None, update: Default::default(), shots: Vec::new(),
         };
         // tradutor offline para extensões escritas em outros idiomas
         app.ext.host.set_provider(Arc::new(crate::translate::Dictionary::default()));
@@ -897,6 +901,7 @@ impl App {
                 Msg::ExtFetched(r) => self.ext_fetched(r),
                 Msg::ExtFiles => self.ext_live_event(),
                 Msg::Moved { from, to, result } => self.moved_far(&from, &to, result),
+                Msg::Update(e) => self.on_update(e),
                 Msg::Ask(r) => self.on_ask(r),
             }
         }

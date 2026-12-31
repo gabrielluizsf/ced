@@ -202,6 +202,7 @@ impl App {
             }
             Modal::Folder(st) => self.folder_picker(ctx, st, esc, &mut after),
             Modal::Settings => self.settings_window(ctx, esc, &mut after),
+            Modal::Restart => self.restart_window(ctx, esc, &mut after),
             Modal::Ext(key) => { let k = key.clone(); self.ext_window(ctx, &k, esc, &mut after) }
         }
         match after {
@@ -300,6 +301,7 @@ impl App {
                         ui.end_row();
                     }
                 });
+                self.updates_section(ui);
                 self.licenses_section(ui);
             });
         });

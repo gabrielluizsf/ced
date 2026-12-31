@@ -17,6 +17,8 @@ pub struct Settings {
     pub keys: BTreeMap<String, String>,
     /// Pasta com o código das extensões embutidas, para quem desenvolve o Ced (vazio: usa as do binário).
     pub extensions_dev: String,
+    /// Não procurar versões novas do Ced.
+    pub no_updates: bool,
 }
 
 pub fn default_file() -> PathBuf { crate::platform::config_dir().join("ced").join("settings.ini") }
@@ -69,6 +71,7 @@ impl Settings {
             match (section.as_str(), k) {
                 ("ui", "theme") if !v.is_empty() => self.theme = v.to_string(),
                 ("ui", "language") if !v.is_empty() => self.language = v.to_string(),
+                ("updates", "check") => self.no_updates = v == "0",
                 ("extensions", "dev") => self.extensions_dev = v.to_string(),
                 ("recent", "folders") => {
                     for p in parse_list(v) {
@@ -85,6 +88,7 @@ impl Settings {
         let language = if self.language.is_empty() { String::new() } else { format!("language={}\n", self.language) };
         let mut o = format!("[ui]\ntheme={}\n{language}\n[recent]\nfolders={}\n", self.theme, fmt_list(&self.recent));
         if !self.extensions_dev.is_empty() { o.push_str(&format!("\n[extensions]\ndev={}\n", self.extensions_dev)); }
+        if self.no_updates { o.push_str("\n[updates]\ncheck=0\n"); }
         if !self.keys.is_empty() {
             o.push_str("\n[keys]\n");
             for (k, v) in &self.keys { o.push_str(&format!("{k}={v}\n")); }

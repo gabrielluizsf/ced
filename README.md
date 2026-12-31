@@ -31,6 +31,10 @@ Without `make`: `cargo run --release -- --install` (and `-- --uninstall`).
 
 The installation is done by `ced --install` itself, so the Makefile is the same on both systems.
 
+### Updates
+
+When a newer version is out, an **Update** button appears at the top. One click downloads it from this repository's releases, checks it against `SHA256SUMS`, makes sure it runs on your computer and puts it in place of the old one; then Ced asks whether to restart. If anything fails, the version you have stays. The search happens when Ced opens and every half hour, sends nothing about you, and can be turned off in Settings. It needs the `curl` program.
+
 ### Agents
 
 The robot button opens a tab, next to your files, with a live graph of the AI agents on this computer: **Claude Code**, **Codex** and **OpenCode**, one tab each, and one tab per project inside them.

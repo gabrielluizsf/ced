@@ -82,6 +82,12 @@ fn shot() {
         // o uso da CPU precisa de duas leituras
         if i == 30 { std::thread::sleep(crate::machine::FIRST); }
         if i == 4 { if let Ok(p) = std::env::var("CED_SHOT_DOC") { app.open_doc(&p); if std::env::var_os("CED_SHOT_PREVIEW").is_some() { if let Some(d) = app.cur_doc() { d.preview = true; } } } }
+        // CED_SHOT_UPDATE: `found` mostra o botão de atualizar; `ready`, a pergunta de reiniciar
+        if i == 4 { if let Ok(k) = std::env::var("CED_SHOT_UPDATE") {
+            use crate::update::{Event, Release};
+            let r = Release { tag: "v0.2.0".into(), notes: String::new() };
+            app.on_update(if k == "ready" { Event::Done(r, Ok(())) } else { Event::Found(r) });
+        } }
         if i == 4 { if let Ok(l) = std::env::var("CED_SHOT_SETTINGS") { app.modal = Some(crate::app::Modal::Settings); app.ext.link = l; } }
         // CED_SHOT_EXT: abre o painel; CED_SHOT_PICK: extensão escolhida na tela delas
         if i == 4 { if let Ok(k) = std::env::var("CED_SHOT_EXT") { app.ext_open(&k); app.ext.view.picked = std::env::var("CED_SHOT_PICK").ok().map(|id| (id.clone(), crate::ext::bundled::EXTENSIONS.iter().any(|b| b.id == id))); } }

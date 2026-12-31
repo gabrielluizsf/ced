@@ -5,7 +5,7 @@
 mod agents; mod app; mod big; mod binfile; mod dialogs; mod doc; mod edit; mod editor; mod encoding; mod fonts; mod fsops; mod highlight; mod highlight_bg; mod i18n; mod icons; mod install; mod keymap; mod lang; mod lsp; mod lsp_install_win;
 mod lsp_java; mod lsp_launch; mod lsp_report; mod lsp_state; mod lsp_typescript; mod toolpath;
 mod ext; mod ext_live;
-mod ext_open_file; mod file_icons; mod tree_drag; mod file_drop; mod move_far; mod ext_tabs; mod image_file; mod image_view; mod remote; mod remote_panel; mod remote_screen; mod remote_term; mod tasks;
+mod ext_open_file; mod file_icons; mod tree_drag; mod update; mod file_drop; mod move_far; mod ext_tabs; mod image_file; mod image_view; mod remote; mod remote_panel; mod remote_screen; mod remote_term; mod tasks;
 mod machine; mod ext_ui; mod ext_manager; mod licenses; mod md; mod md_table; mod orb; mod platform; mod search; mod settings; mod suites; mod svgicons; mod term_cells; mod term_layout; mod terminal; mod theme; mod translate; mod ui;
 mod titlebar; mod window_edges; mod fullscreen; mod theme_list; mod brand; mod tags; mod own; mod motion; mod resume; mod crisp; mod claude_skill;
 #[cfg(windows)]
@@ -45,9 +45,9 @@ fn main() -> eframe::Result {
     dll_search::harden();
     let args: Vec<String> = std::env::args().skip(1).collect();
     // comandos de linha de comando (não abrem a janela)
-    if matches!(args.first().map(String::as_str), Some("--write-icon" | "--write-ico" | "--write-types" | "--mcp" | "--task" | "--extension" | "--install" | "--uninstall" | "--help" | "-h")) {
+    if matches!(args.first().map(String::as_str), Some("--write-icon" | "--write-ico" | "--write-types" | "--mcp" | "--task" | "--extension" | "--install" | "--uninstall" | "--version" | "--is-version" | "--help" | "-h")) {
         // o MCP conversa pela entrada e saída que recebeu
-        if args[0] != "--mcp" { attach_console(); }
+        if !matches!(args[0].as_str(), "--mcp" | "--is-version") { attach_console(); }
         std::process::exit(cli(&args));
     }
     platform::ensure_local_bin_in_path();
@@ -65,11 +65,12 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     let _ = theme;
-    eframe::run_native("ced", options, Box::new(move |cc| {
+    let closed = eframe::run_native("ced", options, Box::new(move |cc| {
         egui_extras::install_image_loaders(&cc.egui_ctx); // carrega os ícones SVG embutidos
         let mut app = app::App::new(cc.egui_ctx.clone(), settings);
         app.load_extensions();
         app.listen_agents();
+        app.start_updates();
         if let Some(a) = start {
             let p = std::path::PathBuf::from(&a);
             if p.is_dir() { app.set_root(&p.to_string_lossy()); }
@@ -80,7 +81,9 @@ fn main() -> eframe::Result {
             }
         }
         Ok(Box::new(app))
-    }))
+    }));
+    update::restart::run();
+    closed
 }
 
 /// No Windows o binário de release é "windows subsystem" (sem console): liga ao console de quem chamou para os comandos imprimirem.
@@ -106,6 +109,9 @@ fn cli(args: &[String]) -> i32 {
             let r = if args[0] == "--write-ico" { orb::write_ico(path) } else { orb::write_icon(path) };
             match r { Ok(()) => 0, Err(e) => { eprintln!("error: {e}"); 1 } }
         }
+        "--version" => { println!("ced {}", env!("CARGO_PKG_VERSION")); 0 }
+        // a atualização confere assim se o programa baixado abre aqui e é o esperado
+        "--is-version" => i32::from(args.get(1).map(String::as_str) != Some(env!("CARGO_PKG_VERSION"))),
         "--mcp" => tasks::mcp::run(),
         "--task" => match tasks::cli::run(&args[1..]) { Ok(()) => 0, Err(e) => { eprintln!("ced: {e}"); 1 } },
         "--extension" => match ext::cli::run(&args[1..]) { Ok(s) => { println!("{s}"); 0 } Err(e) => { eprintln!("{e}"); 1 } },
@@ -115,7 +121,7 @@ fn cli(args: &[String]) -> i32 {
             match fsops::write_text(std::path::Path::new(out), ext::bundled::TYPES) { Ok(()) => { println!("written: {out}"); 0 } Err(e) => { eprintln!("error: {e}"); 1 } }
         }
         _ => {
-            println!("ced --write-types [file] writes ced.d.ts (extension API types)\nced --extension check|install FOLDER   checks an extension or offers it for installation\nced --mcp                MCP server: lets AI agents show their tasks and use the editor\nced --task ...           the same task steps, for scripts\nced [FOLDER|FILE]        opens the editor\nced --install            adds Ced to the system search/menu (no sudo/admin)\nced --uninstall          removes that entry\nced --write-icon <png>   writes the icon (128x128 PNG)\nced --write-ico <ico>    writes the icon (Windows .ico)");
+            println!("ced --write-types [file] writes ced.d.ts (extension API types)\nced --extension check|install FOLDER   checks an extension or offers it for installation\nced --mcp                MCP server: lets AI agents show their tasks and use the editor\nced --task ...           the same task steps, for scripts\nced [FOLDER|FILE]        opens the editor\nced --version            shows the version\nced --install            adds Ced to the system search/menu (no sudo/admin)\nced --uninstall          removes that entry\nced --write-icon <png>   writes the icon (128x128 PNG)\nced --write-ico <ico>    writes the icon (Windows .ico)");
             0
         }
     }

@@ -152,6 +152,7 @@ impl App {
                                 });
                             });
                         });
+                        self.update_button(ui);
                         titlebar::free_area(ui, t, &titlebar::window_title(self.root.as_deref()), 6.0);
                     });
                 });
