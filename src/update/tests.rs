@@ -96,7 +96,7 @@ fn the_downloaded_program_must_say_it_is_the_right_version() {
 #[test]
 fn restarting_opens_the_same_folder_once() {
     assert!(restart::command().is_none());
-    restart::ask(Path::new("ced-novo"), Some("minha pasta"));
+    restart::ask(Path::new("ced-novo"), vec!["minha pasta".into()]);
     let c = restart::command().unwrap();
     assert_eq!((c.get_program().to_str(), c.get_args().map(|a| a.to_str().unwrap()).collect::<Vec<_>>()), (Some("ced-novo"), vec!["minha pasta"]));
     assert!(restart::command().is_none());

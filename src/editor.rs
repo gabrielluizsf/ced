@@ -1,7 +1,7 @@
 //! O editor: liga o campo de edição ao autocompletar, aos balões e aos pedidos do LSP.
 use crate::app::*;
 use crate::doc;
-use crate::edit::{view::{self, diag_color}, At};
+use crate::edit::{view::{self, diag_color}, At, Sel};
 use crate::md;
 use crate::theme::with_alpha;
 use crate::ui::take_key;
@@ -20,7 +20,7 @@ impl App {
             .map(|(i, _)| i).take(60).collect()
     }
 
-    fn accept_completion(&mut self, ctx: &egui::Context, idx: usize, item: usize) {
+    pub(crate) fn accept_completion(&mut self, ctx: &egui::Context, idx: usize, item: usize) {
         let Some(c) = self.comp.take() else { return };
         let d = &mut self.docs[idx];
         let hi = d.field.sel.sorted().1;
@@ -56,7 +56,9 @@ impl App {
         if let Some(at) = goto {
             let d = &mut self.docs[idx];
             d.field.put_cursor(&d.text, at);
-            ui.memory_mut(|m| m.request_focus(id));
+            if let Some(s) = d.pick.take() { d.field.sel = Sel { tail: d.text.clamp(s.tail), head: d.text.clamp(s.head) }; }
+            // um agente mostrou algo aqui: o teclado continua onde o usuário está
+            if self.focus == Focus::Editor { ui.memory_mut(|m| m.request_focus(id)); }
         }
         self.editor_keys(&ctx, idx, id);
 

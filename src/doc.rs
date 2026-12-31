@@ -91,6 +91,8 @@ pub struct Doc {
     pub preview: bool,
     pub md_cache: Option<(u64, Vec<Block>)>,
     pub goto: Option<(usize, usize)>,
+    /// Seleção que acompanha o `goto`.
+    pub pick: Option<Sel>,
     pub cursor: (usize, usize),
     pub anchor: Option<String>,
     pub use_tabs: bool,
@@ -124,7 +126,7 @@ impl Doc {
             path: path.to_string(), uri: lsp::path_to_uri(path), text: text.into(), field: Field::default(), colors: Default::default(), enc, notice: None, ro_asked: false, version: 1, dirty: false,
             last_edit: None, change_at: None, self_save_until: None, reload_at: None, diags: Vec::new(),
             server: None, opened: false, md, preview: image.is_some() || (md && is_readme(path)), image, huge: None, md_cache: None,
-            goto: None, cursor: (0, 0), anchor: None,
+            goto: None, pick: None, cursor: (0, 0), anchor: None,
             use_tabs: crate::lang::detect(path).is_some_and(|l| l.id == crate::lang::LangId::Go),
             focus_editor: true, salt: fnv(path),
         }

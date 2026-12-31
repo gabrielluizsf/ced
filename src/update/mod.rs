@@ -94,7 +94,7 @@ impl App {
             return;
         }
         let Some(exe) = EXE.get() else { return };
-        restart::ask(exe, self.root.as_deref());
+        restart::ask(exe, self.root.iter().cloned().collect());
         self.allow_close = true;
         self.ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Close);
     }

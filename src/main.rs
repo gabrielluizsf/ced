@@ -5,8 +5,9 @@
 mod agents; mod app; mod big; mod binfile; mod dialogs; mod doc; mod edit; mod editor; mod encoding; mod fonts; mod fsops; mod highlight; mod highlight_bg; mod i18n; mod icons; mod install; mod keymap; mod lang; mod lsp; mod lsp_install_win;
 mod lsp_java; mod lsp_launch; mod lsp_report; mod lsp_state; mod lsp_typescript; mod toolpath;
 mod ext; mod ext_live;
-mod ext_open_file; mod file_icons; mod picker; mod tree_drag; mod update; mod file_drop; mod move_far; mod ext_tabs; mod image_file; mod image_view; mod remote; mod remote_panel; mod remote_screen; mod remote_term; mod tasks;
-mod machine; mod ext_ui; mod ext_manager; mod licenses; mod md; mod md_table; mod orb; mod platform; mod search; mod settings; mod suites; mod svgicons; mod term_cells; mod term_layout; mod terminal; mod theme; mod translate; mod ui;
+mod ext_open_file; mod file_icons; mod picker; mod topbar; mod tree_drag; mod update; mod file_drop; mod move_far; mod ext_tabs; mod image_file; mod image_view; mod remote; mod remote_panel; mod remote_screen; mod remote_term; mod remote_text; mod remote_files; mod remote_find; mod remote_settings; mod remote_dialog; mod tasks;
+mod machine; mod ext_ui; mod ext_manager; mod licenses; mod md; mod md_table; mod orb; mod platform; mod search; mod settings;
+mod soft; mod suites; mod svgicons; mod term_cells; mod term_layout; mod terminal; mod theme; mod translate; mod ui;
 mod titlebar; mod window_edges; mod fullscreen; mod theme_list; mod brand; mod tags; mod own; mod motion; mod resume; mod crisp; mod claude_skill;
 #[cfg(windows)]
 mod dll_search;
@@ -29,6 +30,8 @@ mod ui_welcome_test;
 mod shot_tests;
 #[cfg(all(test, unix))]
 mod remote_tests;
+#[cfg(test)]
+mod remote_all_tests;
 #[cfg(test)]
 mod i18n_scan_test;
 #[cfg(test)]
@@ -53,21 +56,19 @@ fn main() -> eframe::Result {
     platform::ensure_local_bin_in_path();
     toolpath::start_login_path();
     let settings = settings::Settings::load(&settings::default_file());
+    let asked = args.iter().any(|a| a == soft::choose::FLAG);
+    let args: Vec<String> = args.into_iter().filter(|a| a != soft::choose::FLAG).collect();
     let start = args.first().cloned();
+    let software = soft::choose::at_start(asked, &settings);
 
-    let theme = theme::theme_find(&settings.theme);
     let icon = egui::IconData { rgba: orb::raster(128, 0.9, theme::theme_find("phosphor"), 8.0), width: 128, height: 128 };
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1280.0, 800.0]).with_min_inner_size([640.0, 400.0])
-            .with_title("ced").with_app_id("ced").with_icon(icon)
-            .with_decorations(titlebar::NATIVE_FRAME),
-        ..Default::default()
-    };
-    let _ = theme;
-    let closed = eframe::run_native("ced", options, Box::new(move |cc| {
-        egui_extras::install_image_loaders(&cc.egui_ctx); // carrega os ícones SVG embutidos
-        let mut app = app::App::new(cc.egui_ctx.clone(), settings);
+    let view = egui::ViewportBuilder::default()
+        .with_inner_size([1280.0, 800.0]).with_min_inner_size([640.0, 400.0])
+        .with_title("ced").with_app_id("ced").with_icon(icon)
+        .with_decorations(titlebar::NATIVE_FRAME);
+    let make = move |ctx: &egui::Context| {
+        egui_extras::install_image_loaders(ctx); // carrega os ícones SVG embutidos
+        let mut app = app::App::new(ctx.clone(), settings);
         app.load_extensions();
         app.listen_agents();
         app.start_updates();
@@ -80,8 +81,15 @@ fn main() -> eframe::Result {
                 app.open_doc(&full);
             }
         }
-        Ok(Box::new(app))
-    }));
+        app
+    };
+    let closed = if software {
+        soft::window::run(view, Box::new(move |ctx| Box::new(make(ctx)))).map_err(|e| eframe::Error::AppCreation(e.to_string().into()))
+    } else {
+        let options = eframe::NativeOptions { viewport: view, ..Default::default() };
+        let again = args.clone();
+        soft::watch::run(args, move || eframe::run_native("ced", options, Box::new(move |cc| Ok(Box::new(soft::watch::Watched::new(make(&cc.egui_ctx), again))))))
+    };
     update::restart::run();
     closed
 }

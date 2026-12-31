@@ -10,6 +10,10 @@ rust-version = "1.98"
 [dependencies]
 # GUI em Rust puro. Sem GTK/VTE/GtkSourceView: x11/wayland/GL são carregados em tempo de execução (dlopen).
 eframe = { version = "0.31", default-features = false, features = ["glow", "x11", "wayland", "default_fonts"] }
+# Janela sem placa de vídeo (src/soft): as mesmas versões que o eframe usa, e a cópia dos pixels para a tela
+egui-winit = { version = "0.31", default-features = false, features = ["clipboard", "links", "x11", "wayland"] }
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
+softbuffer = { version = "0.4.8", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"] }
 # Realce de sintaxe (regex em Rust puro, sem Oniguruma)
 syntect = { version = "5", default-features = false, features = ["parsing", "regex-fancy"] }
 # Gramáticas extras (as do `bat`): Zig, TypeScript, TSX/JSX, TOML, Dockerfile...

@@ -61,7 +61,7 @@ impl Field {
         self.composing = None;
     }
 
-    pub(super) fn step(&mut self, b: &mut Buffer, redo: bool) -> bool {
+    pub(crate) fn step(&mut self, b: &mut Buffer, redo: bool) -> bool {
         let Some(s) = (if redo { self.hist.redo(b) } else { self.hist.undo(b) }) else { return false };
         self.place(Sel { tail: b.clamp(s.tail), head: b.clamp(s.head) });
         true

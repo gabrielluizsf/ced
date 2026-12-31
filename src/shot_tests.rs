@@ -84,6 +84,8 @@ fn shot() {
         if i == 4 { if let Ok(p) = std::env::var("CED_SHOT_DOC") { app.open_doc(&p); if std::env::var_os("CED_SHOT_PREVIEW").is_some() { if let Some(d) = app.cur_doc() { d.preview = true; } } } }
         // CED_SHOT_CMD: um comando dos atalhos, como `open_file`
         if i == 4 { if let Ok(c) = std::env::var("CED_SHOT_CMD") { app.run_command(&c); } }
+        // CED_SHOT_ASK: pedidos de um agente, [["edit", {…}], …]
+        if i == 5 { if let Ok(v) = std::env::var("CED_SHOT_ASK") { for (op, a) in serde_json::from_str::<Vec<(String, serde_json::Value)>>(&v).unwrap() { app.asked(&op, &a).unwrap(); } } }
         // CED_SHOT_WELCOME: a tela inicial, sem projeto
         if i == 4 && std::env::var_os("CED_SHOT_WELCOME").is_some() { app.root = None; }
         // CED_SHOT_UPDATE: `found` mostra o botão de atualizar; `ready`, a pergunta de reiniciar
@@ -118,11 +120,30 @@ fn shot() {
     let t = std::time::Instant::now();
     for _ in 0..10 { app.ext.host.tick_now("agents/main"); app.ext.host.render("agents/main", &HashMap::new()); }
     println!("redesenho da extensão: {:?}", t.elapsed() / 10);
-    let px = raster(&last.unwrap(), &texs, w, h);
-    let mut e = png::Encoder::new(std::fs::File::create(&path).unwrap(), w as u32, h as u32);
+    save(&path, &raster(&last.unwrap(), &texs, w, h), w, h);
+    // CED_SHOT_DRAG: leva um ícone da barra, "id x", um quadro por passo em CED_SHOT-01.png, -02.png…
+    let Ok(drag) = std::env::var("CED_SHOT_DRAG") else { return };
+    let (id, x) = drag.split_once(' ').unwrap();
+    let (from, to) = (app.bar.at(id), Pos2::new(x.parse().unwrap(), 21.0));
+    let button = |pressed| egui::Event::PointerButton { pos: if pressed { from } else { to }, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+    const STEPS: usize = 14;
+    for k in 0..=STEPS + 2 {
+        let at = from + (to - from) * (k.saturating_sub(1).min(STEPS) as f32 / STEPS as f32);
+        let mut events = vec![egui::Event::PointerMoved(at)];
+        if k == 1 { events.push(button(true)); } else if k == STEPS + 2 { events.push(button(false)); }
+        let input = egui::RawInput { time: Some(2.0 + k as f64 * 0.05), events, screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(w as f32, h as f32))), ..Default::default() };
+        let o = ctx.run(input, |ctx| app.update(ctx, &mut frame));
+        apply(&mut texs, &o.textures_delta);
+        println!("mouse {k:02} {:.0} {:.0}", at.x, at.y);
+        save(&path.replace(".png", &format!("-{k:02}.png")), &raster(&ctx.tessellate(o.shapes, 1.0), &texs, w, h), w, h);
+    }
+}
+
+fn save(path: &str, px: &[u8], w: usize, h: usize) {
+    let mut e = png::Encoder::new(std::fs::File::create(path).unwrap(), w as u32, h as u32);
     e.set_color(png::ColorType::Rgba);
     e.set_depth(png::BitDepth::Eight);
-    e.write_header().unwrap().write_image_data(&px).unwrap();
+    e.write_header().unwrap().write_image_data(px).unwrap();
 }
 
 /// Quanto custa um quadro animado do painel Agents, por parte. Rodar com `--release`.

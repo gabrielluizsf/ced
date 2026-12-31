@@ -91,6 +91,18 @@ impl App {
                 ok("Ced is showing the permissions; the user decides whether to install it".into())
             }
             "message" => { let t = crate::agents::clean::one_line(arg(a, "text")?, 200); self.status(t); ok("shown".into()) }
+            "read" | "edit" | "undo" | "select" | "save" => self.remote_text(op, a),
+            "file" => self.remote_file(a),
+            "search_read" => Ok(self.remote_found()),
+            "symbol" => self.remote_symbol(a),
+            "symbol_read" => Ok(self.remote_symbol_read()),
+            "symbol_pick" => self.remote_symbol_pick(a),
+            "settings" => Ok(self.remote_settings()),
+            "settings_set" => self.remote_set(a),
+            "extension_set" => self.remote_extension(a),
+            "window" => self.remote_window(a),
+            "term_move" => self.remote_term_move(a),
+            "answer" => self.remote_answer(a),
             "term_open" | "term_run" | "term_read" | "term_close" => self.remote_term(op, a),
             "panel" | "panel_read" | "panel_act" => self.remote_panel(op, a),
             "command" => {
@@ -133,6 +145,7 @@ impl App {
             "line_text": d.text.line(d.cursor.0).chars().take(1000).collect::<String>(), "selection": self.selection(d) }));
         let m = machine::now();
         json!({ "folder": self.root, "active_file": active, "showing": self.ext_front(), "open_files": files, "terminals": self.remote_terminals(), "panels": self.remote_panels(), "theme": self.theme.id, "status": self.status,
+            "question": self.remote_dialog().map(|(q, c)| json!({ "text": q, "choices": c, "you_may_answer": self.s.ai_answers && !c.is_empty() })),
             "machine": { "cpu_percent": m.cpu.map(f32::round), "cpu_celsius": m.temp.map(f32::round), "memory_free_mb": m.memory.map(|x| x.0 >> 20), "memory_total_mb": m.memory.map(|x| x.1 >> 20) } })
     }
 

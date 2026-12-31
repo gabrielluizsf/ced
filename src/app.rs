@@ -73,7 +73,7 @@ pub enum Req {
 
 pub enum PromptKind { NewFile(String), NewDir(String), Rename(String) }
 
-pub enum ConfirmAction { Delete(String), Move { from: Vec<String>, dir: String }, ReloadDisk(String), CloseTerm(i32), QuitWithJobs, InstallLsp(&'static lang::Lang), SaveReadonly(String), OpenBig(String, Option<(usize, usize)>) }
+pub enum ConfirmAction { Delete(String), RemoveExt(String), Move { from: Vec<String>, dir: String }, ReloadDisk(String), CloseTerm(i32), QuitWithJobs, InstallLsp(&'static lang::Lang), SaveReadonly(String), OpenBig(String, Option<(usize, usize)>) }
 
 pub enum Modal {
     Prompt { title: String, value: String, kind: PromptKind, first: bool },
@@ -167,6 +167,7 @@ pub struct App {
     pub need_title: bool,
     pub ext: crate::ext_ui::ExtState,
     pub update: crate::update::Step,
+    pub bar: crate::topbar::Bar,
     /// Arquivos de fora esperando a posição do mouse.
     pub dropped: Option<crate::file_drop::Dropped>,
     /// Agentes esperando uma foto da janela.
@@ -197,7 +198,7 @@ impl App {
             layout: Layout::new(), panes: HashMap::new(), active_term: 1, term_visible: false, term_height: 260.0, drag_term: None,
             modal: None, search: SearchState::default(), popup: None, comp: None, hover_track: None, popup_rect: None, last_cursor_pos: None,
             licenses: crate::licenses::view::LicensesState::new(), capturing: None, key_msg: String::new(), icon_phase_t0: Instant::now(),
-            tx, rx, wake, focus_prev: true, allow_close: false, need_title: true, ext: crate::ext_ui::ExtState::new(), dropped: None, update: Default::default(), shots: Vec::new(),
+            tx, rx, wake, focus_prev: true, allow_close: false, need_title: true, ext: crate::ext_ui::ExtState::new(), dropped: None, update: Default::default(), bar: Default::default(), shots: Vec::new(),
         };
         // tradutor offline para extensões escritas em outros idiomas
         app.ext.host.set_provider(Arc::new(crate::translate::Dictionary::default()));
@@ -690,6 +691,10 @@ impl App {
         self.modal = Some(Modal::Confirm { msg: Self::jobs_msg(&jobs, tr("Close this terminal")), ok: tr("Close anyway").into(), danger: true, action: ConfirmAction::CloseTerm(id) });
     }
 
+    pub fn html_run(&mut self, path: &str, server: bool) {
+        if server { let c = crate::lang::html_serve_command(path, self.root.as_deref(), SERVER_PORT); self.term_exec(&c); } else { crate::platform::open_external(path); }
+    }
+
     pub fn jobs_msg(jobs: &[String], action: &str) -> String {
         let mut m = String::from(tr("There are still processes running in the terminal:\n\n"));
         for j in jobs.iter().take(6) { m.push_str(&format!("  •  {j}\n")); }
@@ -960,6 +965,7 @@ impl App {
     pub fn confirm_ok(&mut self, action: ConfirmAction) {
         match action {
             ConfirmAction::Delete(p) => self.delete_path(&p),
+            ConfirmAction::RemoveExt(id) => { self.ext.view.picked = None; self.ext_uninstall(&id); }
             ConfirmAction::Move { from, dir } => self.move_into(&from, &dir),
             ConfirmAction::ReloadDisk(path) => {
                 if let (Some(i), Ok((txt, enc))) = (self.find_doc(&path), crate::fsops::read_any(Path::new(&path))) {

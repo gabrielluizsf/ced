@@ -4,7 +4,7 @@
 
 `Customizable` · `TypeScript extensions` · `AI controllable`
 
-![Ced: the code, the live graph of the agents, the settings and the themes](.github/demo.gif)
+![Ced: the code, the live graph of the agents, opening a file, dragging an icon of the top bar, an edit made by an AI agent and the themes](.github/demo.gif)
 
 A code editor for Linux and Windows, with **LSP**, an **embedded terminal**, a file tree, quick search, Markdown preview, 7 themes (and more from extensions) and **TypeScript extensions**.
 
@@ -35,6 +35,10 @@ The installation is done by `ced --install` itself, so the Makefile is the same 
 
 When a newer version is out, an **Update** button appears at the top. One click downloads it from this repository's releases, checks it against `SHA256SUMS`, makes sure it runs on your computer and puts it in place of the old one; then Ced asks whether to restart. If anything fails, the version you have stays. The search happens when Ced opens and every half hour, sends nothing about you, and can be turned off in Settings. It needs the `curl` program.
 
+### Computers without a graphics card
+
+When Ced opens, it checks that the graphics card really drew the window. If the card is missing, too old, stuck or shows a black screen, Ced opens again by itself and draws with the processor, with the same look. To choose it yourself, turn on **Draw without the graphics card** in Settings or run `ced --software`.
+
 ### Agents
 
 The robot button opens a tab, next to your files, with a live graph of the AI agents on this computer: **Claude Code**, **Codex** and **OpenCode**, one tab each, and one tab per project inside them.
@@ -50,6 +54,8 @@ The robot button opens a tab, next to your files, with a live graph of the AI ag
 ### Let the agents use Ced (MCP)
 
 `ced --mcp` is an MCP server. With it the agents report their tasks in the Agents panel (Ced opens by itself when a task begins) and can see and drive the editor: open files and pictures, open, use and read terminals, use the extension panels, run the editor's commands, take a picture of the window, read the selection and the problems, search, change the theme, run the file or the tests.
+
+Everything you do by hand has a tool, so an agent can also edit the text (you can undo it), select, save, create, rename, move and delete files, read the search results, ask for definitions, documentation and completions, change shortcuts, language and top bar, turn extensions on and off, arrange the terminals and update Ced. You keep the last word: the file tree tool only reaches the open folder, agents never type in a busy terminal, and what asks for confirmation waits for you. Settings has a switch, off by default, that lets agents answer those questions; the permissions of a new extension are always yours.
 
 ```sh
 claude mcp add --scope user ced -- ced --mcp
@@ -148,6 +154,10 @@ dev=/path/to/ced/extensions
 
 
 `ced --write-types ced.d.ts` writes the API types (`ced.exec`, `ced.ui.registerPanel`, UI builders such as `ced.item`, `ced.section`, `ced.ibtn`…) so you get autocompletion. TypeScript runs inside Ced itself: there is nothing else to install. Real examples live in `extensions/git` and `extensions/docker`. Installed extensions are kept in `~/.config/ced/extensions/` (Linux) or `%APPDATA%\ced\extensions\` (Windows).
+
+## Top bar
+
+Drag the icons at the top to put them in the order you like, on either side of the title, extensions included. `Esc` gives up while dragging, and Settings has a button to restore the order.
 
 ## Opening files and folders
 

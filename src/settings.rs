@@ -17,8 +17,14 @@ pub struct Settings {
     pub keys: BTreeMap<String, String>,
     /// Pasta com o código das extensões embutidas, para quem desenvolve o Ced (vazio: usa as do binário).
     pub extensions_dev: String,
+    /// Ordem dos ícones da barra de cima; vazia vale a de fábrica.
+    pub bar: Vec<String>,
+    /// Os agentes podem responder às perguntas do Ced (apagar, mover, fechar) no lugar do usuário.
+    pub ai_answers: bool,
     /// Não procurar versões novas do Ced.
     pub no_updates: bool,
+    /// desenhar com o processador, sem a placa de vídeo
+    pub software: bool,
 }
 
 pub fn default_file() -> PathBuf { crate::platform::config_dir().join("ced").join("settings.ini") }
@@ -71,6 +77,9 @@ impl Settings {
             match (section.as_str(), k) {
                 ("ui", "theme") if !v.is_empty() => self.theme = v.to_string(),
                 ("ui", "language") if !v.is_empty() => self.language = v.to_string(),
+                ("ui", "bar") => self.bar = parse_list(v),
+                ("agents", "answer") => self.ai_answers = v == "1",
+                ("screen", "software") => self.software = v == "1",
                 ("updates", "check") => self.no_updates = v == "0",
                 ("extensions", "dev") => self.extensions_dev = v.to_string(),
                 ("recent", "folders") => {
@@ -86,8 +95,11 @@ impl Settings {
 
     pub fn to_text(&self) -> String {
         let language = if self.language.is_empty() { String::new() } else { format!("language={}\n", self.language) };
-        let mut o = format!("[ui]\ntheme={}\n{language}\n[recent]\nfolders={}\n", self.theme, fmt_list(&self.recent));
+        let bar = if self.bar.is_empty() { String::new() } else { format!("bar={}\n", fmt_list(&self.bar)) };
+        let mut o = format!("[ui]\ntheme={}\n{language}{bar}\n[recent]\nfolders={}\n", self.theme, fmt_list(&self.recent));
         if !self.extensions_dev.is_empty() { o.push_str(&format!("\n[extensions]\ndev={}\n", self.extensions_dev)); }
+        if self.ai_answers { o.push_str("\n[agents]\nanswer=1\n"); }
+        if self.software { o.push_str("\n[screen]\nsoftware=1\n"); }
         if self.no_updates { o.push_str("\n[updates]\ncheck=0\n"); }
         if !self.keys.is_empty() {
             o.push_str("\n[keys]\n");

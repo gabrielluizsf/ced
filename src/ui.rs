@@ -114,54 +114,6 @@ impl App {
         }
     }
 
-    pub(crate) fn ui_top(&mut self, ctx: &egui::Context) {
-        let t = self.theme;
-        egui::TopBottomPanel::top("top").frame(egui::Frame::new().fill(t.c_panel()).inner_margin(egui::Margin::symmetric(10, 6)))
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    let (r, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
-                    crate::orb::paint(ui.painter(), r, self.orb_phase(), t, 1.0);
-                    let brand = ui.add(egui::Label::new(RichText::new("CED").strong().size(15.0).color(t.c_accent())).selectable(false));
-                    titlebar::drag_region(ui, r.union(brand.rect), "titlebar-brand");
-                    ui.add_space(8.0);
-                    if svgicons::button(ui, Icon::FileOpen, &tr_args("Open file  ({key})", &[("key", &keymap::label(self.keys.accel("open_file")))]), t, false).clicked() { self.open_file_dialog(); }
-                    if svgicons::button(ui, Icon::FolderOpen, &tr_args("Open folder  ({key})", &[("key", &keymap::label(self.keys.accel("open_folder")))]), t, false).clicked() { self.open_folder_dialog(); }
-                    if self.root.is_some() {
-                        if svgicons::button(ui, Icon::Flask, tr("Test"), t, false).clicked() { self.do_test_click(); }
-                        if svgicons::primary(ui, Icon::Play, &tr_args("Run  ({key})", &[("key", &keymap::label(self.keys.accel("run")))]), t).clicked() { self.do_run(false); }
-                    }
-                    self.ext_buttons(ui);
-                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        titlebar::window_buttons(ui, t);
-                        if svgicons::button(ui, Icon::Sliders, tr("Settings and shortcuts"), t, false).clicked() { self.modal = Some(Modal::Settings); }
-                        let r = svgicons::theme_button(ui, tr("Theme"), t);
-                        let pid = egui::Id::new("theme-popup");
-                        if r.clicked() { ui.memory_mut(|m| m.toggle_popup(pid)); }
-                        egui::popup::popup_below_widget(ui, pid, &r, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
-                            ui.set_width(3.0 * 86.0 + 2.0 * 8.0);
-                            ui.label(RichText::new(tr("THEME")).size(11.0).color(t.c_dim()));
-                            ui.add_space(2.0);
-                            egui::ScrollArea::vertical().max_height(372.0).show(ui, |ui| {
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.spacing_mut().item_spacing = Vec2::splat(8.0);
-                                    for th in crate::theme_list::all() {
-                                        if crate::dialogs::theme_swatch(ui, th, th.id == self.theme.id).clicked() {
-                                            self.set_theme(th.id);
-                                            ui.memory_mut(|m| m.close_popup());
-                                        }
-                                    }
-                                });
-                            });
-                        });
-                        self.update_button(ui);
-                        titlebar::free_area(ui, t, &titlebar::window_title(self.root.as_deref()), 6.0);
-                    });
-                });
-            });
-    }
-
-    fn do_test_click(&mut self) { self.do_test(); }
-
     fn ui_status(&mut self, ctx: &egui::Context) {
         let t = self.theme;
         let (err, warn, lang_name, pos) = match self.docs.get(self.active) {

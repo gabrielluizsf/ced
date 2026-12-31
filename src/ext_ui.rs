@@ -118,7 +118,7 @@ impl App {
     }
 
     /// Painéis de extensões que usam a pasta do projeto só funcionam com uma aberta.
-    fn ext_needs_folder(&self, key: &str) -> bool {
+    pub(crate) fn ext_needs_folder(&self, key: &str) -> bool {
         let ext = key.split_once('/').map_or(key, |k| k.0);
         self.ext.host.infos().iter().any(|i| i.manifest.id == ext && i.manifest.permissions.workspace)
     }
@@ -181,19 +181,18 @@ impl App {
     }
 
     // ---------------- barra superior ----------------
-    pub fn ext_buttons(&mut self, ui: &mut egui::Ui) {
+    pub fn ext_button(&mut self, ui: &mut egui::Ui, key: &str) -> Option<egui::Response> {
         let t = self.theme;
-        for p in self.ext.host.panels() {
-            if self.root.is_none() && self.ext_needs_folder(&p.key) { continue; }
-            let Some(svg) = self.ext.host.asset(&p.ext, &p.icon) else { continue };
-            let (rect, resp) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::click());
-            let resp = resp.on_hover_text(&p.tooltip).on_hover_cursor(egui::CursorIcon::PointingHand);
-            let open = self.ext.host.open_key() == Some(p.key.as_str()) || self.ext.host.is_docked(&p.key);
-            if open { ui.painter().rect_filled(rect, 5.0, t.c_select()); } else if resp.hovered() { ui.painter().rect_filled(rect, 5.0, t.c_hover()); }
-            let tint = if open || resp.hovered() { t.c_fg() } else { t.c_dim() };
-            crate::crisp::icon(ui, &format!("ext-btn-{}", p.key.replace('/', "-")), svg.into_bytes(), tint, rect.center(), 16.0);
-            if resp.clicked() { self.ext_open(&p.key); }
-        }
+        let p = self.ext.host.panels().into_iter().find(|p| p.key == key)?;
+        if self.root.is_none() && self.ext_needs_folder(&p.key) { return None; }
+        let svg = self.ext.host.asset(&p.ext, &p.icon)?;
+        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::click());
+        let resp = resp.on_hover_text(&p.tooltip).on_hover_cursor(egui::CursorIcon::PointingHand);
+        let open = self.ext.host.open_key() == Some(p.key.as_str()) || self.ext.host.is_docked(&p.key);
+        if open { ui.painter().rect_filled(rect, 5.0, t.c_select()); } else if resp.hovered() { ui.painter().rect_filled(rect, 5.0, t.c_hover()); }
+        let tint = if open || resp.hovered() { t.c_fg() } else { t.c_dim() };
+        crate::crisp::icon(ui, &format!("ext-btn-{}", p.key.replace('/', "-")), svg.into_bytes(), tint, rect.center(), 16.0);
+        Some(resp)
     }
 
     // ---------------- painel (popup) ----------------
@@ -238,6 +237,12 @@ impl App {
     }
 
     /// Confirmação de ações destrutivas.
+    pub fn ext_confirmed(&mut self, key: &str, ev: &UiEvent) {
+        let inputs = self.ext.inputs.get(key).cloned().unwrap_or_default();
+        self.ext.host.event(key, &ev.action, &ev.payload, &inputs);
+        self.ext_pump();
+    }
+
     pub fn ext_confirm(&mut self, ctx: &egui::Context, esc: bool) {
         let t = self.theme;
         let Some((k, ev)) = self.ext.confirm.clone() else { return };
@@ -252,7 +257,7 @@ impl App {
         });
         if esc && decision.is_none() { decision = Some(false); }
         match decision {
-            Some(true) => { self.ext.confirm = None; let inp = self.ext.inputs.get(&k).cloned().unwrap_or_default(); self.ext.host.event(&k, &ev.action, &ev.payload, &inp); self.ext_pump(); }
+            Some(true) => { self.ext.confirm = None; self.ext_confirmed(&k, &ev); }
             Some(false) => self.ext.confirm = None,
             None => {}
         }

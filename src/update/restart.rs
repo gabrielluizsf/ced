@@ -3,14 +3,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-static NEXT: Mutex<Option<(PathBuf, Option<String>)>> = Mutex::new(None);
+static NEXT: Mutex<Option<(PathBuf, Vec<String>)>> = Mutex::new(None);
 
-pub fn ask(exe: &Path, folder: Option<&str>) { if let Ok(mut n) = NEXT.lock() { *n = Some((exe.to_path_buf(), folder.map(str::to_string))); } }
+pub fn ask(exe: &Path, args: Vec<String>) { if let Ok(mut n) = NEXT.lock() { *n = Some((exe.to_path_buf(), args)); } }
 
 pub fn command() -> Option<Command> {
-    let (exe, folder) = NEXT.lock().ok()?.take()?;
+    let (exe, args) = NEXT.lock().ok()?.take()?;
     let mut c = Command::new(exe);
-    c.args(folder);
+    c.args(args);
     Some(c)
 }
 

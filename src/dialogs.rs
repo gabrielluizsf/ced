@@ -148,11 +148,11 @@ impl App {
                     ui.add_space(8.0);
                     if ui.button(tr("Open in the browser")).clicked() {
                         let p2 = p.clone();
-                        after = After::Run(Box::new(move |_| crate::platform::open_external(&p2)));
+                        after = After::Run(Box::new(move |a: &mut App| a.html_run(&p2, false)));
                     }
                     if ui.button(tr_args("Serve with live-server (port {port}, reloads on save)", &[("port", &SERVER_PORT)])).clicked() {
                         let p2 = p.clone();
-                        after = After::Run(Box::new(move |a: &mut App| { let c = crate::lang::html_serve_command(&p2, a.root.as_deref(), SERVER_PORT); a.term_exec(&c); }));
+                        after = After::Run(Box::new(move |a: &mut App| a.html_run(&p2, true)));
                     }
                     if ui.button(tr("Cancel")).clicked() || esc { after = After::Close; }
                 });
@@ -233,7 +233,10 @@ impl App {
                         ui.end_row();
                     }
                 });
+                self.agents_section(ui);
+                self.bar_section(ui);
                 self.updates_section(ui);
+                self.screen_section(ui);
                 self.licenses_section(ui);
             });
         });
