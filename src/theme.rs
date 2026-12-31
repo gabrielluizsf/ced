@@ -113,6 +113,7 @@ impl Theme {
 
     /// Aplica a paleta ao egui (cores, cantos, espaçamentos).
     pub fn apply(&self, ctx: &egui::Context) {
+        ctx.set_theme(if self.is_light() { egui::Theme::Light } else { egui::Theme::Dark });
         let mut v = if self.is_light() { egui::Visuals::light() } else { egui::Visuals::dark() };
         let (bg, panel, fg, dim, acc) = (self.c_bg(), self.c_panel(), self.c_fg(), self.c_dim(), self.c_accent());
         v.override_text_color = Some(fg);
@@ -197,5 +198,19 @@ mod tests {
         }
         assert!(theme_find("paper").is_light());
         assert!(!theme_find("phosphor").is_light());
+    }
+
+    #[test]
+    fn applying_a_theme_keeps_egui_on_the_same_color_mode() {
+        let ctx = egui::Context::default();
+        let dark = theme_find("phosphor");
+        dark.apply(&ctx);
+        assert_eq!(ctx.theme(), egui::Theme::Dark);
+        assert_eq!(ctx.style().visuals.window_fill, dark.c_panel());
+
+        let light = theme_find("paper");
+        light.apply(&ctx);
+        assert_eq!(ctx.theme(), egui::Theme::Light);
+        assert_eq!(ctx.style().visuals.window_fill, light.c_panel());
     }
 }
