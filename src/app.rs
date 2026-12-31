@@ -42,6 +42,8 @@ pub enum Msg {
     ExtFetched(Result<crate::ext::install::Package, String>),
     /// Mudou um arquivo de alguma extensão.
     ExtFiles,
+    /// Terminou de mover para outro disco.
+    Moved { from: String, to: String, result: Result<(), String> },
     /// Pedido de um agente (servidor MCP).
     Ask(crate::tasks::door::Request),
 }
@@ -70,7 +72,7 @@ pub enum Req {
 
 pub enum PromptKind { NewFile(String), NewDir(String), Rename(String) }
 
-pub enum ConfirmAction { Delete(String), ReloadDisk(String), CloseTerm(i32), QuitWithJobs, InstallLsp(&'static lang::Lang), SaveReadonly(String), OpenBig(String, Option<(usize, usize)>) }
+pub enum ConfirmAction { Delete(String), Move { from: Vec<String>, dir: String }, ReloadDisk(String), CloseTerm(i32), QuitWithJobs, InstallLsp(&'static lang::Lang), SaveReadonly(String), OpenBig(String, Option<(usize, usize)>) }
 
 pub struct PickerState { pub cwd: PathBuf, pub input: String, pub show_hidden: bool }
 
@@ -163,6 +165,8 @@ pub struct App {
     pub allow_close: bool,
     pub need_title: bool,
     pub ext: crate::ext_ui::ExtState,
+    /// Arquivos de fora esperando a posição do mouse.
+    pub dropped: Option<crate::file_drop::Dropped>,
     /// Agentes esperando uma foto da janela.
     pub shots: Vec<crate::tasks::door::Request>,
 }
@@ -191,7 +195,7 @@ impl App {
             layout: Layout::new(), panes: HashMap::new(), active_term: 1, term_visible: false, term_height: 260.0, drag_term: None,
             modal: None, search: SearchState::default(), popup: None, comp: None, hover_track: None, popup_rect: None, last_cursor_pos: None,
             licenses: crate::licenses::view::LicensesState::new(), capturing: None, key_msg: String::new(), icon_phase_t0: Instant::now(),
-            tx, rx, wake, focus_prev: true, allow_close: false, need_title: true, ext: crate::ext_ui::ExtState::new(), shots: Vec::new(),
+            tx, rx, wake, focus_prev: true, allow_close: false, need_title: true, ext: crate::ext_ui::ExtState::new(), dropped: None, shots: Vec::new(),
         };
         // tradutor offline para extensões escritas em outros idiomas
         app.ext.host.set_provider(Arc::new(crate::translate::Dictionary::default()));
@@ -603,14 +607,7 @@ impl App {
                 if name == crate::platform::file_name(&from) { return; }
                 let to = Path::new(&crate::platform::dir_name(&from)).join(&name);
                 match crate::fsops::rename(Path::new(&from), &to) {
-                    Ok(()) => {
-                        let to_s = to.to_string_lossy().into_owned();
-                        self.docs_path_changed(&from, &to_s);
-                        let moved: Vec<String> = self.expanded.iter().filter(|e| Path::new(e).starts_with(&from)).cloned().collect();
-                        for e in moved { self.expanded.remove(&e); self.expanded.insert(format!("{}{}", to_s, &e[from.len()..])); }
-                        self.tree_sel = Some(to_s);
-                        self.refresh_tree();
-                    }
+                    Ok(()) => self.path_moved(&from, &to.to_string_lossy()),
                     Err(e) => self.error_box(e.to_string()),
                 }
             }
@@ -899,6 +896,7 @@ impl App {
                 Msg::ExtExec { ext, call, result } => self.ext_msg_exec(&ext, call, &result),
                 Msg::ExtFetched(r) => self.ext_fetched(r),
                 Msg::ExtFiles => self.ext_live_event(),
+                Msg::Moved { from, to, result } => self.moved_far(&from, &to, result),
                 Msg::Ask(r) => self.on_ask(r),
             }
         }
@@ -906,8 +904,7 @@ impl App {
         self.def_tick();
         // uma parte da interface pediu para abrir um arquivo
         if let Some(p) = self.ctx.data_mut(|d| d.remove_temp::<String>(egui::Id::new(OPEN_FILE))) { self.open_doc(&p); }
-        let dropped: Vec<String> = self.ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.as_ref()).filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned()).collect());
-        for p in dropped { self.open_doc(&crate::settings::canonical(&p)); }
+        self.take_dropped();
         let now = Instant::now();
         if self.tree_dirty_at.is_some_and(|t| now >= t) { self.refresh_tree(); }
         // pastas expandidas passam a ser observadas
@@ -965,6 +962,7 @@ impl App {
     pub fn confirm_ok(&mut self, action: ConfirmAction) {
         match action {
             ConfirmAction::Delete(p) => self.delete_path(&p),
+            ConfirmAction::Move { from, dir } => self.move_into(&from, &dir),
             ConfirmAction::ReloadDisk(path) => {
                 if let (Some(i), Ok((txt, enc))) = (self.find_doc(&path), crate::fsops::read_any(Path::new(&path))) {
                     self.docs[i].apply_external(txt);

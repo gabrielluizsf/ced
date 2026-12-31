@@ -145,6 +145,12 @@ dev=/path/to/ced/extensions
 
 `ced --write-types ced.d.ts` writes the API types (`ced.exec`, `ced.ui.registerPanel`, UI builders such as `ced.item`, `ced.section`, `ced.ibtn`…) so you get autocompletion. TypeScript runs inside Ced itself: there is nothing else to install. Real examples live in `extensions/git` and `extensions/docker`. Installed extensions are kept in `~/.config/ced/extensions/` (Linux) or `%APPDATA%\ced\extensions\` (Windows).
 
+## File tree
+
+- Drag a file or a folder to another folder to move it; the empty area below the tree is the project folder. A closed folder opens when you wait over it, and `Esc` gives up. Ced asks before moving and never replaces a file that is already there.
+- Files dragged from outside Ced: over the tree they move to that folder of the project (Ced asks first); over the editor they only open, and stay where they are.
+- `Delete` or `Shift+Delete` deletes the selected item. It does not go to the trash, so Ced asks first. `F2` renames it.
+
 ## Files and highlighting
 
 - **Highlighting for every supported language**, with dedicated grammars for Zig, TypeScript and TSX/JSX, plus TOML, Dockerfile and others (the `bat` set, through `two-face`).

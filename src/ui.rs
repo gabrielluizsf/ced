@@ -30,7 +30,7 @@ fn shift_delete(ctx: &egui::Context) -> bool {
     }))
 }
 
-enum TreeAct { Activate(String, bool), Select(String), New(bool), Rename, Delete }
+enum TreeAct { Import(String), Drag(crate::tree_drag::Act), Activate(String, bool), Select(String), New(bool), Rename, Delete }
 
 struct Row { path: String, name: String, is_dir: bool, depth: usize, expanded: bool, kind: crate::icons::Kind }
 
@@ -65,6 +65,7 @@ impl eframe::App for App {
         if self.root.is_some() {
             if self.term_visible { self.ui_terminal(ctx); }
             self.ui_tree(ctx);
+            self.drop_elsewhere(ctx);
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(self.theme.c_bg())).show(ctx, |ui| {
             if self.root.is_none() { self.ui_welcome(ui); } else { self.ui_main(ui); }
@@ -219,8 +220,11 @@ impl App {
                 ui.separator();
                 egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
+                    let mut targets = Vec::with_capacity(rows.len());
                     for row in &rows {
-                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 22.0), Sense::click());
+                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 22.0), Sense::click_and_drag());
+                        crate::tree_drag::source(&resp, &row.path);
+                        targets.push(crate::tree_drag::Target { rect, path: row.path.clone(), is_dir: row.is_dir, expanded: row.expanded });
                         let selected = self.tree_sel.as_deref() == Some(row.path.as_str());
                         if selected { ui.painter().rect_filled(rect, 0.0, t.c_select()); }
                         else if resp.hovered() { ui.painter().rect_filled(rect, 0.0, t.c_hover()); }
@@ -246,6 +250,8 @@ impl App {
                     }
                     let rest = ui.available_size().max(Vec2::new(10.0, 40.0));
                     let (_, bg) = ui.allocate_exact_size(rest, Sense::click());
+                    acts.extend(crate::tree_drag::over(ui, &targets, &root, t).map(TreeAct::Drag));
+                    acts.extend(crate::tree_drag::outside(ui, &targets, &root, self.dropped.is_some(), t).map(TreeAct::Import));
                     bg.context_menu(|ui| {
                         if ui.button(tr("New file")).clicked() { self.tree_sel = None; acts.push(TreeAct::New(false)); ui.close_menu(); }
                         if ui.button(tr("New folder")).clicked() { self.tree_sel = None; acts.push(TreeAct::New(true)); ui.close_menu(); }
@@ -270,6 +276,9 @@ impl App {
         }
         for a in acts {
             match a {
+                TreeAct::Drag(crate::tree_drag::Act::Open(p)) => { self.expanded.insert(p); }
+                TreeAct::Drag(crate::tree_drag::Act::Move { from, dir }) => self.ask_move(vec![from], dir, false),
+                TreeAct::Import(dir) => self.import_dropped(dir),
                 TreeAct::Select(p) => self.tree_sel = Some(p),
                 TreeAct::Activate(p, is_dir) => {
                     self.tree_sel = Some(p.clone());
