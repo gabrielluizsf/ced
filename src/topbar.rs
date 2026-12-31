@@ -66,6 +66,7 @@ impl App {
                     ui.add_space(8.0);
                     let center_width = (ui.available_width() - 132.0).max(0.0);
                     ui.allocate_ui_with_layout(Vec2::new(center_width, 28.0), egui::Layout::left_to_right(Align::Center), |ui| {
+                        titlebar::drag_region(ui, ui.available_rect_before_wrap(), "titlebar-free");
                         let visible = order.iter().filter(|id| id.as_str() != GAP && self.bar_shows(id)).count();
                         let group_width = visible as f32 * 28.0 + visible.saturating_sub(1) as f32 * ui.spacing().item_spacing.x;
                         ui.add_space(((center_width - group_width) / 2.0).max(0.0));

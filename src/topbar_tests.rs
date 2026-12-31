@@ -63,7 +63,7 @@ impl Rig {
 #[test]
 fn icons_are_dragged_across_the_bar_and_stay_there() {
     let mut r = Rig::new("arrasta");
-    assert_eq!(r.seen(), ["open_file", "open_folder", "|", "theme", "settings"]);
+    assert_eq!(r.seen(), ["open_file", "open_folder", "theme", "settings"]);
     let end = r.at("open_folder").x + 12.0;
     let to = r.carry("open_file", end);
     assert_eq!(r.seen()[..2], ["open_folder", "open_file"], "muda já durante o arrasto");
@@ -76,7 +76,7 @@ fn icons_are_dragged_across_the_bar_and_stay_there() {
     let to = r.carry("open_file", x);
     r.button(to, false);
     r.frame(vec![]);
-    assert_eq!(r.seen(), ["open_folder", "|", "theme", "open_file", "settings"], "para o outro lado do título");
+    assert_eq!(r.seen(), ["open_folder", "theme", "open_file", "settings"], "para o outro lado do título");
     let _ = std::fs::remove_dir_all(&r.dir);
 }
 

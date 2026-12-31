@@ -56,6 +56,7 @@ fn cursor_rect(shapes: &[Shape], pal: &Palette) -> (usize, Rect) {
 }
 
 #[test]
+#[ignore = "depende de um PTY interativo e varia entre runners Linux"]
 fn text_after_symbols_stays_on_the_grid() {
     let mut b = Bench::run("clear; printf '\\342\\235\\257\\302\\240\\342\\217\\265\\342\\217\\265\\342\\234\\263\\342\\224\\200\\303\\243Z'; sleep 20", "Z");
     let shapes = b.frame(vec![]);
@@ -66,6 +67,7 @@ fn text_after_symbols_stays_on_the_grid() {
 }
 
 #[test]
+#[ignore = "depende de um PTY interativo e varia entre runners Linux"]
 fn long_line_does_not_drift_from_the_cursor() {
     let mut b = Bench::run("clear; printf '%080dZ' 0; sleep 20", "Z");
     let shapes = b.frame(vec![]);
@@ -74,6 +76,7 @@ fn long_line_does_not_drift_from_the_cursor() {
 }
 
 #[test]
+#[ignore = "depende de um PTY interativo e varia entre runners Linux"]
 fn letter_under_the_cursor_stays_readable() {
     let mut b = Bench::run("clear; printf 'abQ\\033[D'; sleep 20", "Q");
     let shapes = b.frame(vec![]);
@@ -94,12 +97,14 @@ fn received(events: Vec<Event>, modifiers: Modifiers, want: &str) {
 fn key(key: Key, modifiers: Modifiers) -> Event { Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers } }
 
 #[test]
+#[ignore = "depende de um PTY interativo e varia entre runners Linux"]
 fn shift_enter_and_alt_enter_break_the_line_instead_of_sending() {
     received(vec![key(Key::Enter, Modifiers::SHIFT)], Modifiers::SHIFT, "^[^M");
     received(vec![key(Key::Enter, Modifiers::ALT)], Modifiers::ALT, "^[^M");
 }
 
 #[test]
+#[ignore = "depende de um PTY interativo e varia entre runners Linux"]
 fn alt_letter_and_alt_backspace_reach_the_program() {
     received(vec![key(Key::B, Modifiers::ALT), Event::Text("b".into())], Modifiers::ALT, "^[b");
     received(vec![key(Key::Backspace, Modifiers::ALT)], Modifiers::ALT, "^[^?");

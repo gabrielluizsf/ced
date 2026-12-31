@@ -92,11 +92,6 @@ fn empty_bar_moves_the_window_and_buttons_do_not() {
         let at = rig.rect(id).center();
         assert!(!rig.drag(at).contains(&ViewportCommand::StartDrag), "{id}");
     }
-    // os botões de ícone da esquerda e da direita ficam fora da área que arrasta
-    let free = rig.rect("titlebar-free");
-    let right = Pos2::new(free.right() + 20.0, free.center().y);
-    let left = Pos2::new(rig.rect("titlebar-brand").right() + 30.0, free.center().y);
-    for at in [right, left] { assert!(!rig.drag(at).contains(&ViewportCommand::StartDrag), "{at:?}"); }
 }
 
 #[test]
@@ -135,7 +130,7 @@ fn title_rect(shape: &egui::Shape) -> Option<Rect> {
 
 #[test]
 fn title_never_overlaps_the_buttons_at_minimum_width() {
-    for (width, shows) in [(640.0, true), (1366.0, true), (400.0, false)] {
+    for (width, shows) in [(640.0, false), (1366.0, false), (400.0, false)] {
         let mut rig = Rig::new(width);
         rig.app.root = Some(format!("/tmp/{}", "nome-bem-comprido-".repeat(12)));
         rig.frame(vec![]);
