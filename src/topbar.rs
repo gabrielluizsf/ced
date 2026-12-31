@@ -55,9 +55,7 @@ impl App {
         let t = self.theme;
         self.bar_drag(ctx);
         let order = self.bar_order();
-        let gap = order.iter().position(|o| o == GAP).unwrap_or(order.len());
         let mut left: Vec<(String, f32)> = Vec::new();
-        let mut right = Vec::new();
         egui::TopBottomPanel::top("top").frame(egui::Frame::new().fill(t.c_panel()).inner_margin(egui::Margin::symmetric(10, 6)))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
@@ -66,17 +64,19 @@ impl App {
                     let brand = ui.add(egui::Label::new(RichText::new("CED").strong().size(15.0).color(t.c_accent())).selectable(false));
                     titlebar::drag_region(ui, r.union(brand.rect), "titlebar-brand");
                     ui.add_space(8.0);
-                    for id in &order[..gap] { self.bar_item(ui, id, &mut left); }
+                    let center_width = (ui.available_width() - 132.0).max(0.0);
+                    ui.allocate_ui_with_layout(Vec2::new(center_width, 28.0), egui::Layout::left_to_right(Align::Center), |ui| {
+                        let visible = order.iter().filter(|id| id.as_str() != GAP && self.bar_shows(id)).count();
+                        let group_width = visible as f32 * 28.0 + visible.saturating_sub(1) as f32 * ui.spacing().item_spacing.x;
+                        ui.add_space(((center_width - group_width) / 2.0).max(0.0));
+                        for id in order.iter().filter(|id| id.as_str() != GAP) { self.bar_item(ui, id, &mut left); }
+                    });
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         titlebar::window_buttons(ui, t);
-                        for id in order[gap..].iter().skip(1).rev() { self.bar_item(ui, id, &mut right); }
                         self.update_button(ui);
-                        left.push((GAP.into(), ui.available_rect_before_wrap().center().x));
-                        titlebar::free_area(ui, t, &titlebar::window_title(self.root.as_deref()), 6.0);
                     });
                 });
             });
-        left.extend(right.into_iter().rev());
         self.bar.places = left;
         if self.bar.moving.is_some() { ctx.set_cursor_icon(CursorIcon::Grabbing); }
     }
@@ -113,42 +113,40 @@ impl App {
     fn bar_button(&mut self, ui: &mut Ui, id: &str) -> Option<Response> {
         let t = self.theme;
         let key = |s: &Self, id: &str| keymap::label(s.keys.accel(id));
-        // clicar continua clicando; mover com o botão apertado arrasta
-        let grab = |r: Response| r.interact(Sense::click_and_drag());
         Some(match id {
             "open_file" => {
-                let r = grab(svgicons::button(ui, Icon::FileOpen, &tr_args("Open file  ({key})", &[("key", &key(self, "open_file"))]), t, false));
+                let r = svgicons::drag_button(ui, Icon::FileOpen, &tr_args("Open file  ({key})", &[("key", &key(self, "open_file"))]), t);
                 if r.clicked() { self.open_file_dialog(); }
                 r
             }
             "open_folder" => {
-                let r = grab(svgicons::button(ui, Icon::FolderOpen, &tr_args("Open folder  ({key})", &[("key", &key(self, "open_folder"))]), t, false));
+                let r = svgicons::drag_button(ui, Icon::FolderOpen, &tr_args("Open folder  ({key})", &[("key", &key(self, "open_folder"))]), t);
                 if r.clicked() { self.open_folder_dialog(); }
                 r
             }
             "test" | "run" if self.root.is_none() => return None,
             "test" => {
-                let r = grab(svgicons::button(ui, Icon::Flask, tr("Test"), t, false));
+                let r = svgicons::button(ui, Icon::Flask, tr("Test"), t, false);
                 if r.clicked() { self.do_test(); }
                 r
             }
             "run" => {
-                let r = grab(svgicons::primary(ui, Icon::Play, &tr_args("Run  ({key})", &[("key", &key(self, "run"))]), t));
+                let r = svgicons::primary(ui, Icon::Play, &tr_args("Run  ({key})", &[("key", &key(self, "run"))]), t);
                 if r.clicked() { self.do_run(false); }
                 r
             }
             "settings" => {
-                let r = grab(svgicons::button(ui, Icon::Sliders, tr("Settings and shortcuts"), t, false));
+                let r = svgicons::button(ui, Icon::Sliders, tr("Settings and shortcuts"), t, false);
                 if r.clicked() { self.modal = Some(Modal::Settings); }
                 r
             }
             "theme" => {
-                let r = grab(svgicons::theme_button(ui, tr("Theme"), t));
+                let r = svgicons::theme_button(ui, tr("Theme"), t);
                 self.theme_popup(ui, &r);
                 r
             }
             _ => {
-                let r = grab(self.ext_button(ui, id)?);
+                let r = self.ext_button(ui, id)?;
                 if r.clicked() { self.ext_open(id); }
                 r
             }
