@@ -94,6 +94,7 @@ pub struct PanelInfo {
     pub refresh_ms: u64,
     /// Abre como aba ao lado dos arquivos, e não como janela.
     pub tab: bool,
+    pub badge: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -110,6 +111,7 @@ struct Shared {
     outs: RefCell<Vec<Out>>,
     /// O que a extensão mantém na barra de status.
     status_item: RefCell<Option<Value>>,
+    panel_badge: RefCell<String>,
     panels: RefCell<Vec<PanelInfo>>,
     refresh_requests: RefCell<Vec<String>>,
     langs: Rc<RefCell<Catalog>>,
@@ -170,13 +172,17 @@ fn native_out(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsVa
             if !sh.perms.allows_ui("status") { return deny(tr("permission denied: the extension did not declare ui:\"status\"").into()); }
             *sh.status_item.borrow_mut() = body.get("node").filter(|n| n.is_object()).cloned();
         }
+        "panelBadge" => {
+            if !sh.perms.allows_ui("panel") { return deny(tr("permission denied: the extension did not declare ui:\"panel\"").into()); }
+            *sh.panel_badge.borrow_mut() = text("text");
+        }
         "error" => sh.outs.borrow_mut().push(Out::Error(sh.id.clone(), text("text"))),
         "log" => eprintln!("[ext {}] {}", sh.id, text("text")),
         "panel" => {
             if !sh.perms.allows_ui("panel") { return deny(tr("permission denied: the extension did not declare ui:\"panel\"").into()); }
             let id = text("id");
             let info = PanelInfo { key: format!("{}/{}", sh.id, id), ext: sh.id.clone(), id, title: text("title"), tooltip: text("tooltip"),
-                icon: text("icon"), refresh_ms: body.get("refreshMs").and_then(Value::as_u64).unwrap_or(0), tab: text("place") == "tab" };
+                icon: text("icon"), refresh_ms: body.get("refreshMs").and_then(Value::as_u64).unwrap_or(0), tab: text("place") == "tab", badge: String::new() };
             let mut ps = sh.panels.borrow_mut();
             // no lugar: registrar de novo (troca de idioma) não muda a ordem dos botões
             match ps.iter_mut().find(|p| p.key == info.key) { Some(p) => *p = info, None => ps.push(info) }
@@ -274,7 +280,7 @@ fn make_context(m: &Manifest, root: &Option<String>, langs: &Rc<RefCell<Catalog>
     ctx.runtime_limits_mut().set_loop_iteration_limit(20_000_000);
     ctx.runtime_limits_mut().set_recursion_limit(600);
     ctx.insert_data(Shared { id: m.id.clone(), perms: m.permissions.clone(), root: RefCell::new(root.clone()),
-        outs: RefCell::new(Vec::new()), status_item: RefCell::default(), panels: RefCell::new(Vec::new()), refresh_requests: RefCell::new(Vec::new()),
+        outs: RefCell::new(Vec::new()), status_item: RefCell::default(), panel_badge: RefCell::default(), panels: RefCell::new(Vec::new()), refresh_requests: RefCell::new(Vec::new()),
         langs: langs.clone(), agents: agents.clone(), loading: Cell::new(true) });
     ctx.register_global_callable(js_string!("__out"), 2, NativeFunction::from_fn_ptr(native_out)).map_err(|e| e.to_string())?;
     ctx.register_global_callable(js_string!("__root"), 0, NativeFunction::from_fn_ptr(native_root)).map_err(|e| e.to_string())?;
@@ -373,7 +379,10 @@ impl ExtHost {
     }
 
     pub fn panels(&self) -> Vec<PanelInfo> {
-        let mut all: Vec<PanelInfo> = self.exts.iter().filter_map(|e| e.ctx.as_ref().map(shared)).flat_map(|s| s.panels.borrow().clone()).collect();
+        let mut all: Vec<PanelInfo> = self.exts.iter().filter_map(|e| e.ctx.as_ref().map(|c| (shared(c), e.info.manifest.id.clone()))).flat_map(|(s, ext)| {
+            let badge = s.panel_badge.borrow().clone();
+            s.panels.borrow().clone().into_iter().map(move |mut p| { if p.ext == ext { p.badge = badge.clone(); } p })
+        }).collect();
         let mut t = self.translator.borrow_mut();
         for p in &mut all {
             for text in [&mut p.title, &mut p.tooltip] { if let Some(Answer::Full(x)) = t.lookup(&p.ext, text, false) { *text = x; } }
@@ -400,6 +409,13 @@ impl ExtHost {
         self.root = root.clone();
         for e in &self.exts { if let Some(c) = &e.ctx { *shared(c).root.borrow_mut() = root.clone(); } }
         self.dirty = true;
+    }
+
+    pub fn root_changed(&mut self) {
+        for key in self.panels().into_iter().map(|p| p.key) {
+            let (_, id) = Self::split(&key);
+            self.call(&key, format!("__ced_fs({})", q(id)));
+        }
     }
 
     fn ctx_of(&mut self, ext: &str) -> Option<&mut Context> {
