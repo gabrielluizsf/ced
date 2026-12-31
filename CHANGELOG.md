@@ -1,0 +1,48 @@
+# Changelog
+
+## v0.1.0
+
+The first version of Ced, the code editor you make your own, for Linux and Windows.
+
+### Editor
+
+- Syntax highlighting for many languages, done in the background in large files
+- Files with many GB open at once, read only: Ced loads just what is on the screen
+- Any encoding opens (UTF-8, UTF-16, Windows-1252, Shift_JIS and others) and saving keeps the same one
+- Atomic saving: an interrupted save never corrupts the file
+- Quick search by file name and by content
+- Markdown preview, and pictures in tabs (PNG, JPEG, WebP, GIF, BMP, ICO, TGA and SVG)
+- Full screen with `F11`, and shortcuts you can change
+
+### File tree
+
+- Create, rename and delete files and folders; `Delete` or `Shift+Delete` asks before deleting
+- Drag files and folders to another folder to move them: Ced asks first and never replaces a file
+- Files from outside move to the project when dropped on the tree, and only open when dropped on the editor
+
+### Language servers and terminal
+
+- Errors, suggestions, documentation and go to definition through LSP
+- When a language server is missing, Ced offers to install it for your user
+- Built-in terminal with splits, and buttons to run the file and the tests of the project
+
+### AI agents
+
+- Agents panel: a live graph of Claude Code, Codex and OpenCode, with their tasks and messages
+- Continue a closed conversation from where it stopped
+- MCP server (`ced --mcp`), so agents can report their tasks and drive the editor
+
+### Extensions
+
+- TypeScript extensions with declared permissions: what is not declared is blocked
+- Git, Docker, Agents, language icons and the Carbon theme are built in
+- 7 more themes, and new themes and icons without writing code
+- Extensions reload live while you write them, and a Claude Code skill creates them for you
+
+### Download
+
+- **Linux:** `ced-linux-x86_64.tar.gz`
+- **Windows:** `ced-windows-x86_64.zip`
+- `SHA256SUMS` has the checksums of both
+
+Unpack it and run `ced --install` to add Ced to the system menu, without sudo or administrator rights.
