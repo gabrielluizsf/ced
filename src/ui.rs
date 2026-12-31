@@ -20,6 +20,16 @@ pub fn take_key(ctx: &egui::Context, key: Key, ctrl: bool, shift: bool, alt: boo
     })
 }
 
+/// Shift+Delete. No Windows o egui o entrega como "recortar", o atalho antigo do sistema.
+fn shift_delete(ctx: &egui::Context) -> bool {
+    take_key(ctx, Key::Delete, false, true, false) || (cfg!(windows) && ctx.input_mut(|i| {
+        if !i.modifiers.shift || i.modifiers.ctrl { return false; }
+        let before = i.events.len();
+        i.events.retain(|e| !matches!(e, egui::Event::Cut));
+        i.events.len() != before
+    }))
+}
+
 enum TreeAct { Activate(String, bool), Select(String), New(bool), Rename, Delete }
 
 struct Row { path: String, name: String, is_dir: bool, depth: usize, expanded: bool, kind: crate::icons::Kind }
@@ -99,7 +109,7 @@ impl App {
         // atalhos do explorador
         if self.focus == Focus::Tree && !ctx.wants_keyboard_input() && self.root.is_some() {
             if take_key(ctx, Key::F2, false, false, false) { self.tree_rename(); }
-            if take_key(ctx, Key::Delete, false, false, false) { self.tree_delete(); }
+            if take_key(ctx, Key::Delete, false, false, false) || shift_delete(ctx) { self.tree_delete(); }
         }
     }
 
