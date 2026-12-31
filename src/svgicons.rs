@@ -4,13 +4,14 @@ use crate::theme::Theme;
 use eframe::egui::{self, Color32, Pos2, Rect, Response, Sense, Ui, Vec2};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Icon { FolderOpen, FolderPlus, FilePlus, Play, Flask, Palette, Sliders, X, SplitH, SplitV, Code, Eye, Paint1, Paint2, Paint3, Paint4, WinMinimize, WinMaximize, WinRestore, WinClose }
+pub enum Icon { FolderOpen, FolderPlus, FilePlus, Play, Flask, Palette, Sliders, X, SplitH, SplitV, Code, Eye, Paint1, Paint2, Paint3, Paint4, WinMinimize, WinMaximize, WinRestore, WinClose, ArrowLeft, ArrowRight, ArrowUp, Home, FileOpen }
 
 #[cfg(test)]
-pub const ALL: [Icon; 20] = [Icon::FolderOpen, Icon::FolderPlus, Icon::FilePlus, Icon::Play, Icon::Flask, Icon::Palette,
+pub const ALL: [Icon; 25] = [Icon::FolderOpen, Icon::FolderPlus, Icon::FilePlus, Icon::Play, Icon::Flask, Icon::Palette,
     Icon::Sliders, Icon::X, Icon::SplitH, Icon::SplitV, Icon::Code, Icon::Eye,
     Icon::Paint1, Icon::Paint2, Icon::Paint3, Icon::Paint4,
-    Icon::WinMinimize, Icon::WinMaximize, Icon::WinRestore, Icon::WinClose];
+    Icon::WinMinimize, Icon::WinMaximize, Icon::WinRestore, Icon::WinClose,
+    Icon::ArrowLeft, Icon::ArrowRight, Icon::ArrowUp, Icon::Home, Icon::FileOpen];
 
 impl Icon {
     pub fn svg_text(self) -> &'static str {
@@ -35,6 +36,11 @@ impl Icon {
             Icon::WinMaximize => include_str!("../assets/icons/win-maximize.svg"),
             Icon::WinRestore => include_str!("../assets/icons/win-restore.svg"),
             Icon::WinClose => include_str!("../assets/icons/win-close.svg"),
+            Icon::ArrowLeft => include_str!("../assets/icons/arrow-left.svg"),
+            Icon::ArrowRight => include_str!("../assets/icons/arrow-right.svg"),
+            Icon::ArrowUp => include_str!("../assets/icons/arrow-up.svg"),
+            Icon::Home => include_str!("../assets/icons/home.svg"),
+            Icon::FileOpen => include_str!("../assets/icons/file-open.svg"),
         }
     }
 }
@@ -108,7 +114,7 @@ mod tests {
             let closes = s.matches('>').count();
             assert_eq!(opens, closes, "{i:?}: tags desbalanceadas");
         }
-        assert_eq!(ALL.len(), 20);
+        assert_eq!(ALL.len(), 25);
     }
 
     #[test]

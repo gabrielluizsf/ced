@@ -75,14 +75,12 @@ pub enum PromptKind { NewFile(String), NewDir(String), Rename(String) }
 
 pub enum ConfirmAction { Delete(String), Move { from: Vec<String>, dir: String }, ReloadDisk(String), CloseTerm(i32), QuitWithJobs, InstallLsp(&'static lang::Lang), SaveReadonly(String), OpenBig(String, Option<(usize, usize)>) }
 
-pub struct PickerState { pub cwd: PathBuf, pub input: String, pub show_hidden: bool }
-
 pub enum Modal {
     Prompt { title: String, value: String, kind: PromptKind, first: bool },
     Confirm { msg: String, ok: String, danger: bool, action: ConfirmAction },
     Error(String),
     HtmlRun(String),
-    Folder(PickerState),
+    Pick(crate::picker::PickerState),
     Settings,
     /// O programa novo já está no lugar: reiniciar agora?
     Restart,
@@ -795,6 +793,7 @@ impl App {
             "run" => self.do_run(false),
             "test" => self.do_test(),
             "search" => if self.root.is_some() { self.search_show() } else { self.status(tr("Open a folder first")) },
+            "open_file" => self.open_file_dialog(),
             "open_folder" => self.open_folder_dialog(),
             "save" => { let i = self.active; if i < self.docs.len() && self.save_doc_with(i, true, false) == Some(false) { self.status(tr("Saved")); } }
             "close_tab" => match self.ext_front() { Some(k) => self.ext_undock(&k), None => { let i = self.active; self.close_doc(i, true); } },
@@ -808,12 +807,6 @@ impl App {
             },
             _ => {}
         }
-    }
-
-    pub fn open_folder_dialog(&mut self) {
-        let start = self.root.clone().or_else(|| self.s.recent.first().and_then(|r| Path::new(r).parent().map(|p| p.to_string_lossy().into_owned())))
-            .map(PathBuf::from).filter(|p| p.is_dir()).unwrap_or_else(crate::platform::home_dir);
-        self.modal = Some(Modal::Folder(PickerState { input: start.to_string_lossy().into_owned(), cwd: start, show_hidden: false }));
     }
 
     pub fn cursor_at(&self) -> At { self.docs.get(self.active).map_or((0, 0), |d| d.cursor) }

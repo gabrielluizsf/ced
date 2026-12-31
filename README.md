@@ -149,6 +149,11 @@ dev=/path/to/ced/extensions
 
 `ced --write-types ced.d.ts` writes the API types (`ced.exec`, `ced.ui.registerPanel`, UI builders such as `ced.item`, `ced.section`, `ced.ibtn`…) so you get autocompletion. TypeScript runs inside Ced itself: there is nothing else to install. Real examples live in `extensions/git` and `extensions/docker`. Installed extensions are kept in `~/.config/ced/extensions/` (Linux) or `%APPDATA%\ced\extensions\` (Windows).
 
+## Opening files and folders
+
+- The first two buttons at the top open a file (`Ctrl+O`) and a folder (`Ctrl+Shift+O`). The arrows go back, forward and up one folder, and the house goes to your home folder.
+- With no project open, the folder of the file you choose becomes the project.
+
 ## File tree
 
 - Drag a file or a folder to another folder to move it; the empty area below the tree is the project folder. A closed folder opens when you wait over it, and `Esc` gives up. Ced asks before moving and never replaces a file that is already there.

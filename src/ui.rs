@@ -124,6 +124,7 @@ impl App {
                     let brand = ui.add(egui::Label::new(RichText::new("CED").strong().size(15.0).color(t.c_accent())).selectable(false));
                     titlebar::drag_region(ui, r.union(brand.rect), "titlebar-brand");
                     ui.add_space(8.0);
+                    if svgicons::button(ui, Icon::FileOpen, &tr_args("Open file  ({key})", &[("key", &keymap::label(self.keys.accel("open_file")))]), t, false).clicked() { self.open_file_dialog(); }
                     if svgicons::button(ui, Icon::FolderOpen, &tr_args("Open folder  ({key})", &[("key", &keymap::label(self.keys.accel("open_folder")))]), t, false).clicked() { self.open_folder_dialog(); }
                     if self.root.is_some() {
                         if svgicons::button(ui, Icon::Flask, tr("Test"), t, false).clicked() { self.do_test_click(); }
@@ -298,7 +299,7 @@ impl App {
         let rect = ui.max_rect();
         let mut open: Option<String> = None;
         let mut remove: Option<String> = None;
-        let mut want_open = false;
+        let (mut want_open, mut want_file) = (false, false);
         ui.allocate_new_ui(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center(), Vec2::new(rect.width().min(520.0), rect.height()))), |ui| {
             ui.vertical_centered(|ui| {
                 ui.add_space((rect.height() * 0.08).max(10.0));
@@ -311,13 +312,14 @@ impl App {
                 ui.add_space(8.0);
                 crate::tags::show(ui, t, &crate::brand::TAGS);
                 ui.add_space(16.0);
-                {
-                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(180.0, 40.0), Sense::click());
-                    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                let (row, _) = ui.allocate_exact_size(Vec2::new(372.0, 40.0), Sense::hover());
+                for (k, (icon, text)) in [(Icon::FileOpen, tr("Open file")), (Icon::FolderOpen, tr("Open folder"))].into_iter().enumerate() {
+                    let rect = Rect::from_min_size(row.min + Vec2::new(k as f32 * 192.0, 0.0), Vec2::new(180.0, 40.0));
+                    let resp = ui.interact(rect, ui.id().with(("welcome-open", k)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
                     ui.painter().rect_filled(rect, 6.0, if resp.hovered() { crate::theme::mixc(t.accent, t.fg, 0.2) } else { t.c_accent() });
-                    svgicons::paint(ui, Rect::from_center_size(Pos2::new(rect.left() + 34.0, rect.center().y), Vec2::splat(20.0)), Icon::FolderOpen, t.c_bg(), 20.0);
-                    ui.painter().text(Pos2::new(rect.left() + 56.0, rect.center().y), Align2::LEFT_CENTER, tr("Open folder"), FontId::proportional(15.0), t.c_bg());
-                    if resp.clicked() { want_open = true; }
+                    svgicons::paint(ui, Rect::from_center_size(Pos2::new(rect.left() + 34.0, rect.center().y), Vec2::splat(20.0)), icon, t.c_bg(), 20.0);
+                    ui.painter().text(Pos2::new(rect.left() + 56.0, rect.center().y), Align2::LEFT_CENTER, text, FontId::proportional(15.0), t.c_bg());
+                    if resp.clicked() { if k == 0 { want_file = true; } else { want_open = true; } }
                 }
                 ui.add_space(18.0);
                 if !self.s.recent.is_empty() {
@@ -335,6 +337,7 @@ impl App {
             });
         });
         if want_open { self.open_folder_dialog(); }
+        if want_file { self.open_file_dialog(); }
         if let Some(r) = remove { self.s.remove_recent(&r); self.save_settings(); }
         if let Some(r) = open {
             if std::path::Path::new(&r).is_dir() { self.set_root(&r); } else { self.s.remove_recent(&r); self.save_settings(); self.status(tr("The folder no longer exists")); }

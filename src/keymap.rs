@@ -29,6 +29,7 @@ pub static CMDS: &[KeyCmd] = &[
     kc("run", tr_mark("Run"), tr_mark("Runs the current file or project in the terminal."), "F5", true, false),
     kc("test", tr_mark("Test project"), tr_mark("Runs the project's test suites (one per language), without opening files."), "Shift+F5", true, false),
     kc("search", tr_mark("Search file"), tr_mark("Opens the quick search of project files."), "Ctrl+p", true, false),
+    kc("open_file", tr_mark("Open file"), tr_mark("Chooses a file to open."), "Ctrl+o", false, false),
     kc("open_folder", tr_mark("Open folder"), tr_mark("Chooses a project folder."), "Ctrl+Shift+o", false, false),
     kc("save", tr_mark("Save"), tr_mark("Saves the current file (auto-save also saves by itself)."), "Ctrl+s", false, false),
     kc("close_tab", tr_mark("Close tab"), tr_mark("Closes the current file."), "Ctrl+w", false, false),

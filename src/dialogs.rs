@@ -1,41 +1,10 @@
-//! Diálogos: busca rápida, prompts, confirmações, seletor de pasta, ajustes e atalhos.
+//! Diálogos: busca rápida, prompts, confirmações, ajustes e atalhos.
 use crate::app::*;
 use crate::i18n::{tr, tr_args};
 use crate::keymap::{self, SetResult};
 use crate::theme::{col, mixc, with_alpha};
 use crate::ui::take_key;
 use eframe::egui::{self, text::LayoutJob, text::TextFormat, Align2, Color32, FontId, Id, Key, Pos2, RichText, Sense, Vec2};
-use std::path::{Path, PathBuf};
-
-/// Pasta acima de `p`. No Windows, a raiz de um drive sobe para a lista de drives (caminho vazio).
-pub fn picker_parent(p: &Path) -> Option<PathBuf> {
-    if p.as_os_str().is_empty() { return None; }
-    match p.parent() {
-        Some(x) if !x.as_os_str().is_empty() => Some(x.to_path_buf()),
-        _ => if cfg!(windows) { Some(PathBuf::new()) } else { None },
-    }
-}
-
-/// Subpastas de `dir` (nome, caminho), ordenadas sem diferenciar maiúsculas. Caminho vazio = drives no Windows.
-pub fn list_dirs(dir: &Path, hidden: bool) -> Vec<(String, PathBuf)> {
-    let mut v: Vec<(String, PathBuf)> = Vec::new();
-    if dir.as_os_str().is_empty() {
-        if cfg!(windows) {
-            for c in b'A'..=b'Z' { let p = PathBuf::from(format!("{}:\\", c as char)); if p.exists() { v.push((format!("{}:", c as char), p)); } }
-        } else { return list_dirs(Path::new("/"), hidden); }
-        return v;
-    }
-    if let Ok(rd) = std::fs::read_dir(dir) {
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().into_owned();
-            if !hidden && name.starts_with('.') { continue; }
-            let p = e.path();
-            if p.is_dir() { v.push((name, p)); }
-        }
-    }
-    v.sort_by_key(|a| a.0.to_lowercase());
-    v
-}
 
 /// Cartão de tema: fundo do tema, quatro cores de destaque e o nome. Borda de acento quando selecionado.
 pub fn theme_swatch(ui: &mut egui::Ui, th: &crate::theme::Theme, selected: bool) -> egui::Response {
@@ -200,7 +169,7 @@ impl App {
                     if ui.button(tr("Cancel")).clicked() || esc { after = After::Close; }
                 });
             }
-            Modal::Folder(st) => self.folder_picker(ctx, st, esc, &mut after),
+            Modal::Pick(st) => self.picker_window(ctx, st, esc, &mut after),
             Modal::Settings => self.settings_window(ctx, esc, &mut after),
             Modal::Restart => self.restart_window(ctx, esc, &mut after),
             Modal::Ext(key) => { let k = key.clone(); self.ext_window(ctx, &k, esc, &mut after) }
@@ -210,43 +179,6 @@ impl App {
             After::Close => {}
             After::Run(f) => f(self),
         }
-    }
-
-    fn folder_picker(&mut self, ctx: &egui::Context, st: &mut PickerState, esc: bool, after: &mut After) {
-        let t = self.theme;
-        egui::Window::new(tr("Open folder")).order(egui::Order::Foreground).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).fixed_size([580.0, 0.0]).show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                if ui.button(tr("Up")).clicked() { if let Some(p) = picker_parent(&st.cwd) { st.input = p.to_string_lossy().into_owned(); st.cwd = p; } }
-                if ui.button(tr("Home")).clicked() { st.cwd = crate::platform::home_dir(); st.input = st.cwd.to_string_lossy().into_owned(); }
-                let r = ui.add(egui::TextEdit::singleline(&mut st.input).desired_width(f32::INFINITY));
-                if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                    let p = PathBuf::from(st.input.trim());
-                    if p.is_dir() { st.cwd = p; } else { st.input = st.cwd.to_string_lossy().into_owned(); }
-                }
-            });
-            ui.checkbox(&mut st.show_hidden, tr("Show hidden folders"));
-            ui.separator();
-            let dirs = list_dirs(&st.cwd, st.show_hidden);
-            egui::ScrollArea::vertical().max_height(320.0).auto_shrink([false, true]).show(ui, |ui| {
-                if dirs.is_empty() { ui.label(RichText::new(tr("(no subfolders)")).color(t.c_dim())); }
-                for (name, p) in dirs {
-                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
-                    if resp.hovered() { ui.painter().rect_filled(rect, 4.0, t.c_hover()); }
-                    crate::icons::paint(ui.painter(), egui::Rect::from_center_size(Pos2::new(rect.left() + 14.0, rect.center().y), Vec2::splat(16.0)), crate::icons::Kind::Folder, t, 0.0);
-                    ui.painter().text(Pos2::new(rect.left() + 30.0, rect.center().y), Align2::LEFT_CENTER, &name, FontId::proportional(13.5), t.c_fg());
-                    if resp.clicked() { st.input = p.to_string_lossy().into_owned(); st.cwd = p; }
-                }
-            });
-            ui.separator();
-            ui.horizontal(|ui| {
-                let ok = !st.cwd.as_os_str().is_empty() && st.cwd.is_dir();
-                if ui.add_enabled(ok, egui::Button::new(RichText::new(tr("Open this folder")).strong().color(t.c_bg())).fill(t.c_accent())).clicked() {
-                    let p = st.cwd.to_string_lossy().into_owned();
-                    *after = After::Run(Box::new(move |a: &mut App| a.set_root(&p)));
-                }
-                if ui.button(tr("Cancel")).clicked() || esc { *after = After::Close; }
-            });
-        });
     }
 
     fn settings_window(&mut self, ctx: &egui::Context, esc: bool, after: &mut After) {
@@ -313,32 +245,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn parent_chain() {
-        let base = std::env::temp_dir().join("ced-pick").join("a");
-        assert_eq!(picker_parent(&base), Some(std::env::temp_dir().join("ced-pick")));
-        assert_eq!(picker_parent(Path::new("")), None);
-        if cfg!(windows) { assert_eq!(picker_parent(Path::new("C:\\")), Some(PathBuf::new())); } else { assert_eq!(picker_parent(Path::new("/")), None); }
-    }
-
-    #[test]
-    fn lists_only_dirs_sorted_and_hides_dotdirs() {
-        let d = std::env::temp_dir().join(format!("ced-pick-{}", std::process::id()));
-        for s in ["Beta", "alfa", ".oculta", "Gama"] { std::fs::create_dir_all(d.join(s)).unwrap(); }
-        std::fs::write(d.join("arquivo.txt"), "x").unwrap();
-        let names = |h| list_dirs(&d, h).into_iter().map(|x| x.0).collect::<Vec<_>>();
-        assert_eq!(names(false), vec!["alfa", "Beta", "Gama"]);
-        assert_eq!(names(true), vec![".oculta", "alfa", "Beta", "Gama"]);
-        std::fs::remove_dir_all(&d).unwrap();
-        assert!(list_dirs(&d, false).is_empty());
-    }
-
-    #[test]
-    fn empty_path_lists_roots() {
-        let r = list_dirs(Path::new(""), false);
-        assert!(!r.is_empty(), "drives (Windows) ou o conteúdo de / (Unix)");
-    }
 
     fn text_center(shape: &egui::Shape, text: &str) -> Option<Pos2> {
         match shape {

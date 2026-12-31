@@ -82,6 +82,10 @@ fn shot() {
         // o uso da CPU precisa de duas leituras
         if i == 30 { std::thread::sleep(crate::machine::FIRST); }
         if i == 4 { if let Ok(p) = std::env::var("CED_SHOT_DOC") { app.open_doc(&p); if std::env::var_os("CED_SHOT_PREVIEW").is_some() { if let Some(d) = app.cur_doc() { d.preview = true; } } } }
+        // CED_SHOT_CMD: um comando dos atalhos, como `open_file`
+        if i == 4 { if let Ok(c) = std::env::var("CED_SHOT_CMD") { app.run_command(&c); } }
+        // CED_SHOT_WELCOME: a tela inicial, sem projeto
+        if i == 4 && std::env::var_os("CED_SHOT_WELCOME").is_some() { app.root = None; }
         // CED_SHOT_UPDATE: `found` mostra o botão de atualizar; `ready`, a pergunta de reiniciar
         if i == 4 { if let Ok(k) = std::env::var("CED_SHOT_UPDATE") {
             use crate::update::{Event, Release};
