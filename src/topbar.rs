@@ -98,7 +98,8 @@ impl App {
         // um item escondido não ocupa nem o espaço entre os ícones
         if !self.bar_shows(id) { return; }
         let r = ui.push_id(("bar", id), |ui| self.bar_button(ui, id)).inner;
-        let Some(r) = r else { return };
+        // quem só aceita clique deixaria o arrasto passar para a barra, que move a janela
+        let Some(r) = r.map(|r| r.interact(Sense::drag())) else { return };
         places.push((id.to_string(), r.rect.center().x));
         if r.drag_started_by(PointerButton::Primary) { self.bar.moving = Some((id.to_string(), self.s.bar.clone())); }
         if self.bar.moving.as_ref().is_some_and(|m| m.0 == id) {

@@ -38,11 +38,14 @@ impl Rig {
         r.frame(vec![]);
         r
     }
-    fn frame(&mut self, events: Vec<Event>) {
+    fn frame(&mut self, events: Vec<Event>) { self.sent(events); }
+    /// O que o quadro pediu à janela.
+    fn sent(&mut self, events: Vec<Event>) -> Vec<egui::ViewportCommand> {
         self.time += 0.05;
         let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 600.0))), time: Some(self.time), events, ..Default::default() };
         let ctx = self.app.ctx.clone();
-        let _ = ctx.run(raw, |ctx| eframe::App::update(&mut self.app, ctx, &mut eframe::Frame::_new_kittest()));
+        let out = ctx.run(raw, |ctx| eframe::App::update(&mut self.app, ctx, &mut eframe::Frame::_new_kittest()));
+        out.viewport_output.into_values().flat_map(|v| v.commands).collect()
     }
     fn button(&mut self, pos: Pos2, pressed: bool) { self.frame(vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() }]); }
     fn at(&self, id: &str) -> Pos2 { Pos2::new(self.app.bar.places.iter().find(|p| p.0 == id).unwrap().1, 20.0) }
@@ -58,6 +61,28 @@ impl Rig {
         to
     }
     fn saved(&self) -> Vec<String> { crate::settings::Settings::load(&self.dir.join("settings.ini")).bar }
+}
+
+/// Os que só aceitavam clique deixavam o arrasto passar para a barra, e a janela andava no lugar do ícone.
+#[test]
+fn dragging_any_icon_moves_it_and_not_the_window() {
+    let mut r = Rig::new("todos");
+    r.app.load_extensions();
+    r.app.root = Some(r.dir.to_string_lossy().into_owned());
+    for _ in 0..3 { r.frame(vec![]); }
+    let all: Vec<String> = r.seen().into_iter().map(str::to_string).collect();
+    for id in ["open_file", "open_folder", "test", "run", "git/main", "theme", "settings"] { assert!(all.iter().any(|a| a == id), "{id}: {all:?}"); }
+    for id in &all {
+        let (from, to) = (r.at(id), Pos2::new(r.at(id).x + 9.0, 24.0));
+        let mut sent = r.sent(vec![Event::PointerMoved(from)]);
+        r.button(from, true);
+        for k in 1..=5 { sent.extend(r.sent(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 5.0))])); }
+        assert!(!sent.contains(&egui::ViewportCommand::StartDrag), "{id} moveu a janela");
+        assert_eq!(r.app.bar.moving.as_ref().map(|m| &m.0), Some(id));
+        r.button(to, false);
+        assert!(r.app.modal.is_none(), "{id}: arrastar não é clicar");
+    }
+    let _ = std::fs::remove_dir_all(&r.dir);
 }
 
 #[test]
