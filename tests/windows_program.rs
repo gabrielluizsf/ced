@@ -11,3 +11,13 @@ fn the_program_needs_no_extra_library() {
         assert!(!found, "o ced.exe depende da {name}");
     }
 }
+
+/// Com a pilha de 1 MB que o Windows dá por padrão, o Ced fechava ao abrir.
+#[test]
+fn the_program_has_as_much_stack_as_on_linux() {
+    let exe = std::fs::read(env!("CARGO_BIN_EXE_ced")).unwrap();
+    let pe = u32::from_le_bytes(exe[0x3c..0x40].try_into().unwrap()) as usize;
+    // SizeOfStackReserve, no cabeçalho de um programa de 64 bits
+    let stack = u64::from_le_bytes(exe[pe + 96..pe + 104].try_into().unwrap());
+    assert!(stack >= 8 << 20, "{} KB", stack >> 10);
+}
