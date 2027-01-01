@@ -29,5 +29,7 @@ pub fn ancestors() -> Vec<u32> {
     }
     out
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+pub fn ancestors() -> Vec<u32> { crate::winproc::ancestors().into_iter().map(|p| p.pid).collect() }
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn ancestors() -> Vec<u32> { Vec::new() }

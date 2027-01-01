@@ -125,8 +125,10 @@ pub fn run(root: &str, query: &str, max_hits: usize, cancel: &AtomicBool, emit: 
 mod tests {
     use super::*;
 
+    /// Uma pasta por teste: eles rodam ao mesmo tempo.
     fn proj() -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("ced-search-{}", std::process::id()));
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let d = std::env::temp_dir().join(format!("ced-search-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
         let _ = fs::remove_dir_all(&d);
         for (p, c) in [
             ("main.c", "int main() {\n  return Hello();\n}\n"),

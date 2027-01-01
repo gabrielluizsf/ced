@@ -3,57 +3,20 @@ use crate::app::Modal;
 use crate::lsp_e2e_tests::Rig;
 use std::path::{Path, PathBuf};
 
-/// Modos (palavras no 1º argumento): slow (demora a iniciar), busy (vazio enquanto carrega), error, needchange,
-/// links (definição vazia, há documentLink), jdt (classe dentro de um .jar), ghost (alvo que não existe).
-/// Sem modo especial, a definição é a própria posição pedida.
-const FAKE: &str = r#"
-import sys, json, time
-mode = sys.argv[1].split(',')
-def read():
-    h = {}
-    while True:
-        l = sys.stdin.buffer.readline()
-        if not l: return None
-        l = l.decode().strip()
-        if not l: break
-        k, v = l.split(':', 1); h[k.lower()] = v.strip()
-    return json.loads(sys.stdin.buffer.read(int(h['content-length'])))
-def send(m):
-    m['jsonrpc'] = '2.0'
-    b = json.dumps(m).encode()
-    sys.stdout.buffer.write(b'Content-Length: %d\r\n\r\n' % len(b) + b); sys.stdout.buffer.flush()
-def rng(l, c, c2): return {'start': {'line': l, 'character': c}, 'end': {'line': l, 'character': c2}}
-asked = 0; changed = False; uri = ''
-while True:
-    m = read()
-    if m is None: break
-    meth = m.get('method'); i = m.get('id')
-    if meth == 'initialize':
-        if 'slow' in mode: time.sleep(1.5)
-        if 'noinit' in mode: send({'id': i, 'error': {'code': -32603, 'message': 'Could not find a valid TypeScript installation'}})
-        else: send({'id': i, 'result': {'capabilities': {}}})
-        if 'busy' in mode: send({'method': '$/progress', 'params': {'token': 't', 'value': {'kind': 'begin'}}})
-    elif meth == 'textDocument/didOpen': uri = m['params']['textDocument']['uri']
-    elif meth == 'textDocument/didChange': changed = True
-    elif meth == 'textDocument/definition':
-        asked += 1
-        p = m['params']['position']
-        here = {'uri': m['params']['textDocument']['uri'], 'range': rng(p['line'], p['character'], p['character'])}
-        if 'error' in mode: send({'id': i, 'error': {'code': -32603, 'message': 'boom inside server'}})
-        elif 'busy' in mode and asked < 3: send({'id': i, 'result': []})
-        elif 'needchange' in mode: send({'id': i, 'result': [dict(here, range=rng(1 if changed else 0, 0, 0))]})
-        elif 'links' in mode: send({'id': i, 'result': []})
-        elif 'jdt' in mode: send({'id': i, 'result': [{'uri': 'jdt://contents/java.base/java.lang/String.class?=x', 'range': rng(1, 13, 19)}]})
-        elif 'ghost' in mode: send({'id': i, 'result': [{'uri': 'file:///nao/existe.rs', 'range': rng(0, 0, 0)}]})
-        else: send({'id': i, 'result': [here]})
-    elif meth == 'textDocument/documentLink':
-        send({'id': i, 'result': [{'range': rng(0, 9, 18), 'target': uri.rsplit('/', 1)[0] + '/other.css'}]})
-    elif meth == 'java/classFileContents':
-        send({'id': i, 'result': 'package java.lang;\npublic class String {}\n'})
-    elif meth == 'exit': break
-"#;
+/// O servidor falso (`tests/fixtures/fake_lsp.rs`, com os modos dele), compilado uma vez por execução dos testes.
+pub(crate) fn fake() -> &'static Path {
+    static EXE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    EXE.get_or_init(|| {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake_lsp.rs");
+        let out = std::env::current_exe().unwrap().with_file_name(format!("fake-lsp{}", std::env::consts::EXE_SUFFIX));
+        let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+        let r = std::process::Command::new(rustc).args(["--edition=2021", "-Cdebuginfo=0", "-o"]).arg(&out).arg(src).output().expect("rustc");
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        out
+    })
+}
 
-/// Pasta com `bin/`, o servidor falso e um arquivo aberto no App; `servers` = (pasta, programa, roteiro sh).
+/// Pasta com `bin/`, o servidor falso e um arquivo aberto no App; `servers` = (pasta, programa, modo).
 struct Fake { rig: Rig, dir: PathBuf, file: String }
 
 impl Fake {
@@ -61,9 +24,10 @@ impl Fake {
         let dir = std::env::temp_dir().join(format!("ced-fake-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("proj")).unwrap();
-        std::fs::write(dir.join("fake.py"), FAKE).unwrap();
         std::fs::write(dir.join("proj").join(file), text).unwrap();
         std::fs::write(dir.join("proj/other.css"), "a {}\n").unwrap();
+        // no Windows, `canonicalize` devolve a forma `\\?\`, que ninguém digita
+        #[cfg(unix)]
         let dir = dir.canonicalize().unwrap();
         let mut rig = Rig::new(&dir.join("proj"));
         rig.app.set_root(dir.join("proj").to_str().unwrap());
@@ -74,16 +38,20 @@ impl Fake {
 
     /// Instala `prog` na pasta `bin` (que entra na busca): `mode` roda o servidor falso, `Err` morre com a mensagem.
     fn server(&mut self, bin: &str, prog: &str, mode: Result<&str, &str>) {
-        use std::os::unix::fs::PermissionsExt;
         let d = self.dir.join(bin);
         std::fs::create_dir_all(&d).unwrap();
-        let body = match mode {
-            Ok(m) => format!("exec python3 '{}' {m}", self.dir.join("fake.py").display()),
-            Err(msg) => format!("echo '{msg}' >&2\nexit 1"),
-        };
-        let p = d.join(prog);
-        std::fs::write(&p, format!("#!/bin/sh\nPATH=\"$PATH:/usr/bin:/bin\"\n{body}\n")).unwrap();
-        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        #[cfg(windows)]
+        {
+            let body = match mode { Ok(m) => format!("@\"{}\" {m}\r\n", fake().display()), Err(msg) => format!("@echo {msg} 1>&2\r\n@exit /b 1\r\n") };
+            std::fs::write(d.join(format!("{prog}.cmd")), body).unwrap();
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let body = match mode { Ok(m) => format!("exec '{}' {m}", fake().display()), Err(msg) => format!("echo '{msg}' >&2\nexit 1") };
+            std::fs::write(d.join(prog), format!("#!/bin/sh\n{body}\n")).unwrap();
+            std::fs::set_permissions(d.join(prog), std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
         let dirs = self.rig.app.lsp_x.dirs.get_or_insert_with(Vec::new);
         if !dirs.contains(&d) { dirs.push(d); }
     }

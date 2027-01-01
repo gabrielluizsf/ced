@@ -11,6 +11,10 @@ mod soft; mod suites; mod svgicons; mod term_cells; mod term_layout; mod termina
 mod titlebar; mod window_edges; mod fullscreen; mod theme_list; mod brand; mod tags; mod own; mod motion; mod resume; mod crisp; mod claude_skill;
 #[cfg(windows)]
 mod dll_search;
+#[cfg(windows)]
+mod bare_window;
+#[cfg(windows)]
+mod winproc;
 #[cfg(test)]
 #[path = "../build/winres.rs"]
 mod winres;
@@ -28,7 +32,7 @@ mod titlebar_tests;
 mod ui_welcome_test;
 #[cfg(test)]
 mod shot_tests;
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod remote_tests;
 #[cfg(test)]
 mod remote_all_tests;
@@ -36,9 +40,9 @@ mod remote_all_tests;
 mod i18n_scan_test;
 #[cfg(test)]
 mod lsp_e2e_tests;
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod terminal_typing_tests;
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod lsp_state_tests;
 
 use eframe::egui;

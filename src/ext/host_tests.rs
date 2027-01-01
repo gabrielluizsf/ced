@@ -477,12 +477,17 @@ fn docker_missing_is_reported_gracefully() {
 #[test]
 fn exec_times_out_and_caps_output() {
     let d = tmpdir("exectimeout");
-    if cfg!(unix) {
-        let r = run_exec("sleep", &["5".into()], d.to_str().unwrap(), Duration::from_millis(200));
+    {
+        let (wait, n): (_, &[&str]) = if cfg!(windows) { ("ping", &["-n", "6", "127.0.0.1"]) } else { ("sleep", &["5"]) };
+        let t = std::time::Instant::now();
+        let r = run_exec(wait, &n.iter().map(|s| s.to_string()).collect::<Vec<_>>(), d.to_str().unwrap(), Duration::from_millis(200));
+        assert!(t.elapsed() < Duration::from_secs(4), "o programa foi encerrado");
         assert_eq!(r["timedOut"], json!(true));
         assert_eq!(r["ok"], json!(false));
-        let r = run_exec("sh", &["-c".into(), "yes aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | head -c 5000000".into()], d.to_str().unwrap(), Duration::from_secs(20));
-        assert!(r["stdout"].as_str().unwrap().len() <= 2 * 1024 * 1024 + 8);
+        std::fs::write(d.join("big.txt"), "a".repeat(5_000_000)).unwrap();
+        let (show, a): (_, &[&str]) = if cfg!(windows) { ("cmd", &["/d", "/c", "type", "big.txt"]) } else { ("cat", &["big.txt"]) };
+        let r = run_exec(show, &a.iter().map(|s| s.to_string()).collect::<Vec<_>>(), d.to_str().unwrap(), Duration::from_secs(20));
+        assert_eq!(r["stdout"].as_str().unwrap().len(), 2 * 1024 * 1024, "{}", r["stderr"]);
     }
     std::fs::remove_dir_all(d).unwrap();
 }

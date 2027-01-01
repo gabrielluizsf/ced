@@ -95,9 +95,22 @@ fn wsize(cols: usize, rows: usize, cw: f32, ch: f32) -> WindowSize {
     WindowSize { num_lines: rows as u16, num_cols: cols as u16, cell_width: cw as u16, cell_height: ch as u16 }
 }
 
+/// Por onde o que é digitado vai para o programa.
+enum Keyboard { Shell(EventLoopSender), #[cfg(test)] Paper(Sender<Vec<u8>>) }
+
+impl Keyboard {
+    fn send(&self, m: Msg) {
+        match self {
+            Keyboard::Shell(tx) => { let _ = tx.send(m); }
+            #[cfg(test)]
+            Keyboard::Paper(tx) => if let Msg::Input(b) = m { let _ = tx.send(b.into_owned()); },
+        }
+    }
+}
+
 struct Live {
     term: Arc<FairMutex<Term<Proxy>>>,
-    tx: EventLoopSender,
+    tx: Keyboard,
     rx: Receiver<TEvent>,
     pid: u32,
     cols: usize,
@@ -113,8 +126,31 @@ pub fn typed(windows: bool, text: &str) -> Vec<u8> {
     if windows { line.replace("\r\n", "\n").replace('\n', "\r") } else { line }.into_bytes()
 }
 
+#[cfg(test)]
+impl Pane {
+    /// Um terminal sem programa: a tela recebe os bytes direto, e o que for digitado volta por aqui.
+    pub fn paper(bytes: &[u8]) -> (Pane, Receiver<Vec<u8>>) {
+        let ((tx, rx), (typed, got)) = (channel(), channel());
+        let (cols, rows) = (100, 24);
+        let term = Term::new(Config::default(), &Size { cols, rows }, Proxy { tx, wake: Arc::new(|| {}) });
+        let mut p = Pane::new(90);
+        p.live = Some(Live { term: Arc::new(FairMutex::new(term)), tx: Keyboard::Paper(typed), rx, pid: 0, cols, rows, cw: 8.0, ch: 16.0 });
+        p.print(bytes);
+        (p, got)
+    }
+
+    pub fn print(&self, bytes: &[u8]) {
+        let mut read = alacritty_terminal::vte::ansi::Processor::<alacritty_terminal::vte::ansi::StdSyncHandler>::new();
+        if let Some(l) = &self.live { let mut t = l.term.lock(); for b in bytes { read.advance(&mut *t, *b); } }
+    }
+}
+
+struct Ending { until: Instant, again: Instant }
+
 /// Comando do F5/Run esperando o prompt (o tty descarta entrada pendente quando o shell recém-aberto ainda não lê).
-struct Pending { cmd: String, quiet_at: Option<Instant>, max_at: Instant }
+/// `blank`: ainda espera o shell escrever algo. O Windows avisa que a tela mudou antes disso, e o que se digita ali se perde.
+/// `ending`: espera o programa interrompido terminar, porque o que se digita antes disso pode se perder.
+struct Pending { cmd: String, quiet_at: Option<Instant>, max_at: Instant, blank: bool, ending: Option<Ending> }
 
 pub struct Pane {
     pub id: i32,
@@ -127,11 +163,13 @@ pub struct Pane {
     pub want_focus: bool,
     clipboard: Option<String>,
     dragging: bool,
+    /// O que está rodando veio de um botão do Ced e ninguém digitou nada depois: o botão pode recomeçar aqui.
+    pub ours: bool,
 }
 
 impl Pane {
     pub fn new(id: i32) -> Pane {
-        Pane { id, live: None, title: String::new(), label: String::new(), exited: false, pending: None, want_focus: false, clipboard: None, dragging: false }
+        Pane { id, live: None, title: String::new(), label: String::new(), exited: false, pending: None, want_focus: false, clipboard: None, dragging: false, ours: false }
     }
 
     pub fn started(&self) -> bool { self.live.is_some() && !self.exited }
@@ -150,13 +188,15 @@ impl Pane {
         env.insert("COLORTERM".to_string(), "truecolor".to_string());
         let shell = crate::platform::terminal_shell().map(|(p, a)| tty::Shell::new(p, a));
         let opts = Options { shell, working_directory: Some(cwd.into()), hold: false, env };
+        #[cfg(windows)]
+        crate::winproc::hear_ctrl_c();
         let pty = tty::new(&opts, wsize(cols, rows, 8.0, 16.0), 0).map_err(|e| e.to_string())?;
         #[cfg(unix)]
         let pid = pty.child().id();
         #[cfg(windows)]
         let pid = pty.child_watcher().pid().map(|p| p.get()).unwrap_or(0);
         let el = EventLoop::new(term.clone(), proxy, pty, false, false).map_err(|e| e.to_string())?;
-        let tx = el.channel();
+        let tx = Keyboard::Shell(el.channel());
         let _ = el.spawn();
         self.live = Some(Live { term, tx, rx, pid, cols, rows, cw: 8.0, ch: 16.0 });
         self.exited = false;
@@ -164,17 +204,22 @@ impl Pane {
     }
 
     pub fn write(&self, bytes: impl Into<std::borrow::Cow<'static, [u8]>>) {
-        if let Some(l) = &self.live { let _ = l.tx.send(Msg::Input(bytes.into())); }
+        if let Some(l) = &self.live { l.tx.send(Msg::Input(bytes.into())); }
     }
 
     /// Envia `cmd` + Enter quando o terminal parar de produzir saída (ou após um limite máximo).
     /// Inicia o shell se preciso. A ordem importa: Ctrl+C só vai para um shell que já estava rodando —
     /// num shell recém-aberto ele ainda não instalou o tratador de SIGINT e morreria com o sinal.
     pub fn exec(&mut self, cmd: &str, cwd: &str, wake: Wake) -> Result<(), String> {
+        self.ours = false;
+        // o comando anterior ainda nem foi digitado: basta trocar
+        if let Some(p) = self.pending.as_mut().filter(|p| p.ending.is_none()) { p.cmd = cmd.to_string(); return Ok(()); }
         let fresh = !self.started();
+        let ending = (!fresh).then(|| Ending { until: Instant::now() + Duration::from_secs(10), again: Instant::now() + Duration::from_secs(1) });
         if fresh { self.start(cwd, wake)?; } else { self.write(&b"\x03"[..]); } // interrompe o que estiver rodando
-        let wait = if fresh { 3000 } else { 800 };
-        self.pending = Some(Pending { cmd: cmd.to_string(), quiet_at: None, max_at: Instant::now() + Duration::from_millis(wait) });
+        let blank = fresh && cfg!(windows);
+        let wait = if blank { 10_000 } else if fresh { 3000 } else { 800 };
+        self.pending = Some(Pending { cmd: cmd.to_string(), quiet_at: None, max_at: Instant::now() + Duration::from_millis(wait), blank, ending });
         Ok(())
     }
 
@@ -188,21 +233,38 @@ impl Pane {
                 match ev {
                     TEvent::Title(t) => self.title = t,
                     TEvent::ResetTitle => self.title.clear(),
-                    TEvent::PtyWrite(s) => { let _ = l.tx.send(Msg::Input(s.into_bytes().into())); }
+                    TEvent::PtyWrite(s) => { l.tx.send(Msg::Input(s.into_bytes().into())); }
                     TEvent::Wakeup => woke = true,
                     TEvent::Exit | TEvent::ChildExit(_) => self.exited = true,
                     TEvent::ClipboardStore(_, s) => self.clipboard = Some(s),
                     TEvent::ColorRequest(i, f) => {
                         let c = match i { 256 => palette.fg, 257 => palette.bg, 258 => palette.cursor, i if i < 16 => palette.ansi[i], i => palette.indexed(i.min(255) as u8) };
-                        let _ = l.tx.send(Msg::Input(f(Rgb { r: c.r(), g: c.g(), b: c.b() }).into_bytes().into()));
+                        l.tx.send(Msg::Input(f(Rgb { r: c.r(), g: c.g(), b: c.b() }).into_bytes().into()));
                     }
-                    TEvent::TextAreaSizeRequest(f) => { let _ = l.tx.send(Msg::Input(f(wsize(l.cols, l.rows, l.cw, l.ch)).into_bytes().into())); }
+                    TEvent::TextAreaSizeRequest(f) => { l.tx.send(Msg::Input(f(wsize(l.cols, l.rows, l.cw, l.ch)).into_bytes().into())); }
                     _ => {}
                 }
             }
         }
+        let wrote = woke && self.pending.as_ref().is_some_and(|p| p.blank) && !self.text(1).is_empty();
+        let due = self.pending.as_ref().is_some_and(|p| p.ending.is_some() && p.quiet_at.unwrap_or(p.max_at).min(p.max_at) <= Instant::now());
+        let running = due && !self.jobs().is_empty();
+        let mut interrupt = false;
         if let Some(p) = &mut self.pending {
-            if woke { p.quiet_at = Some(Instant::now() + Duration::from_millis(200)); }
+            if due {
+                let now = Instant::now();
+                if let Some(e) = p.ending.as_mut().filter(|e| running && now < e.until) {
+                    // o programa podia ainda estar abrindo quando foi interrompido, e não ter recebido
+                    interrupt = now >= e.again;
+                    if interrupt { e.again = now + Duration::from_secs(1); }
+                    p.quiet_at = Some(now + Duration::from_millis(50));
+                }
+                // terminou agora: mais um instante para o shell voltar
+                else { p.ending = None; p.quiet_at = Some(Instant::now() + Duration::from_millis(200)); }
+                p.max_at = Instant::now() + Duration::from_secs(1);
+            }
+            p.blank &= !wrote;
+            if woke && !p.blank { p.quiet_at = Some(Instant::now() + Duration::from_millis(200)); }
             let now = Instant::now();
             if p.quiet_at.is_some_and(|q| now >= q) || now >= p.max_at {
                 let line = typed(cfg!(windows), &p.cmd);
@@ -210,6 +272,7 @@ impl Pane {
                 self.write(line);
             }
         }
+        if interrupt { self.write(&b"\x03"[..]); }
         self.clipboard.take()
     }
 
@@ -241,15 +304,19 @@ impl Pane {
     pub fn jobs(&self) -> Vec<String> { self.pid().map(jobs_of).unwrap_or_default() }
 
     pub fn shutdown(&mut self) {
-        if let Some(l) = self.live.take() { let _ = l.tx.send(Msg::Shutdown); }
+        if let Some(l) = self.live.take() { l.tx.send(Msg::Shutdown); }
         self.exited = true;
     }
 }
 
 impl Drop for Pane { fn drop(&mut self) { self.shutdown(); } }
 
-/// Filhos diretos (não zumbis) de `pid`, com a linha de comando. Lê /proc (Linux); nas outras plataformas devolve vazio.
-#[cfg(not(target_os = "linux"))]
+/// Filhos diretos (não zumbis) de `pid`, com a linha de comando. No macOS devolve vazio.
+#[cfg(windows)]
+pub fn jobs_of(pid: u32) -> Vec<String> {
+    crate::winproc::children(pid).into_iter().map(|c| if c.chars().count() > 70 { format!("{}…", c.chars().take(70).collect::<String>()) } else { c }).collect()
+}
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn jobs_of(_pid: u32) -> Vec<String> { Vec::new() }
 
 #[cfg(target_os = "linux")]
@@ -364,7 +431,7 @@ impl Pane {
         if (cols, rows) != (l.cols, l.rows) || (cw, ch) != (l.cw, l.ch) {
             l.cols = cols; l.rows = rows; l.cw = cw; l.ch = ch;
             l.term.lock().resize(Size { cols, rows });
-            let _ = l.tx.send(Msg::Resize(wsize(cols, rows, cw, ch)));
+            l.tx.send(Msg::Resize(wsize(cols, rows, cw, ch)));
         }
 
         let to_point = |p: Pos2, display_offset: usize| -> (Point, Side) {
@@ -399,7 +466,7 @@ impl Pane {
                     if t.mode().contains(TermMode::ALT_SCREEN) && t.mode().contains(TermMode::ALTERNATE_SCROLL) {
                         let app = t.mode().contains(TermMode::APP_CURSOR);
                         let seq: &[u8] = match (lines > 0, app) { (true, true) => b"\x1bOA", (true, false) => b"\x1b[A", (false, true) => b"\x1bOB", (false, false) => b"\x1b[B" };
-                        for _ in 0..lines.unsigned_abs().min(10) { let _ = l.tx.send(Msg::Input(seq.to_vec().into())); }
+                        for _ in 0..lines.unsigned_abs().min(10) { l.tx.send(Msg::Input(seq.to_vec().into())); }
                     } else if lines != 0 {
                         t.scroll_display(Scroll::Delta(lines));
                     }
@@ -415,8 +482,9 @@ impl Pane {
             for ev in events {
                 match key_input(ev, mods, app_cursor, bracketed) {
                     KeyInput::Send(b) => {
+                        self.ours = false;
                         l.term.lock().scroll_display(Scroll::Bottom);
-                        let _ = l.tx.send(Msg::Input(b.into()));
+                        l.tx.send(Msg::Input(b.into()));
                     }
                     KeyInput::CopySelection => if let Some(s) = l.term.lock().selection_to_string() { ui.ctx().copy_text(s); },
                     KeyInput::Ignore => {}
@@ -521,6 +589,22 @@ mod tests {
     use super::*;
     use crate::theme::theme_find;
 
+    /// Num computador lento, o comando chegava antes de o shell abrir e sumia.
+    #[test]
+    fn the_command_waits_for_the_shell_to_write_something() {
+        let (mut p, typed) = Pane::paper(b"");
+        let (wake, rx) = channel();
+        p.live.as_mut().unwrap().rx = rx;
+        let pal = Palette::from_theme(theme_find("phosphor"));
+        p.pending = Some(Pending { cmd: "dir".into(), quiet_at: None, max_at: Instant::now() + Duration::from_secs(60), blank: true, ending: None });
+        let go = |p: &mut Pane| { wake.send(TEvent::Wakeup).unwrap(); p.poll(&pal); std::thread::sleep(Duration::from_millis(250)); p.poll(&pal); };
+        go(&mut p);
+        assert!(typed.try_recv().is_err(), "a tela ainda está vazia");
+        p.print(b"C:\\>");
+        go(&mut p);
+        assert!(typed.try_recv().unwrap().starts_with(b"dir"));
+    }
+
     #[test]
     fn palette_follows_theme() {
         let t = theme_find("phosphor");
@@ -560,18 +644,21 @@ mod tests {
         assert!(key_bytes(Key::A, &none, false).is_none(), "letras vêm como Text");
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     #[test]
     fn jobs_lists_children_only() {
-        let mut child = std::process::Command::new("sleep").arg("30").spawn().unwrap();
+        const RUN: &[&str] = if cfg!(windows) { &["ping", "-n", "31", "127.0.0.1"] } else { &["sleep", "30"] };
+        let it = RUN[..if cfg!(windows) { 3 } else { 2 }].join(" ");
+        let mut child = std::process::Command::new(RUN[0]).args(&RUN[1..]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        let has = |j: &[String]| j.iter().any(|c| c.replace('"', "").contains(&it));
         std::thread::sleep(Duration::from_millis(100));
         let me = std::process::id();
         let j = jobs_of(me);
-        assert!(j.iter().any(|c| c.starts_with("sleep 30")), "achou o filho: {j:?}");
+        assert!(has(&j), "achou o filho: {j:?}");
         assert!(jobs_of(1_999_999).is_empty());
         child.kill().unwrap();
         let _ = child.wait();
-        assert!(!jobs_of(me).iter().any(|c| c.starts_with("sleep 30")), "zumbi/encerrado não conta");
+        assert!(!has(&jobs_of(me)), "zumbi/encerrado não conta");
     }
 
     #[test]
@@ -627,16 +714,17 @@ mod tests {
         if !cfg!(windows) { assert_eq!(key_input(Paste("a".into()), egui::Modifiers::NONE, false, false), send(b"\x16")); }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     #[test]
     fn ctrl_c_kills_the_running_program() {
         let mut p = Pane::new(7);
         let pal = Palette::from_theme(theme_find("phosphor"));
-        p.exec("sleep 97", std::env::temp_dir().to_str().unwrap(), Arc::new(|| {})).unwrap();
-        let wait = |p: &mut Pane, running: bool| (0..100).any(|_| {
+        let (cmd, it) = if cfg!(windows) { ("ping -n 97 127.0.0.1", "-n 97") } else { ("sleep 97", "sleep 97") };
+        p.exec(cmd, std::env::temp_dir().to_str().unwrap(), Arc::new(|| {})).unwrap();
+        let wait = |p: &mut Pane, running: bool| (0..200).any(|_| {
             std::thread::sleep(Duration::from_millis(100));
             p.poll(&pal);
-            p.jobs().iter().any(|j| j.starts_with("sleep 97")) == running
+            p.jobs().iter().any(|j| j.contains(it)) == running
         });
         assert!(wait(&mut p, true), "o programa começou");
         let ctx = egui::Context::default();

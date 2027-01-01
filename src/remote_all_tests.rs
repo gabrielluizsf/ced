@@ -74,7 +74,7 @@ fn files_change_only_inside_the_project_and_deleting_waits_for_the_user() {
     file(&mut a, "rename", "sub/novo.txt", "b.txt").unwrap();
     assert!(on("sub/b.txt") && on("sub/pasta") && !on("sub/novo.txt"));
     file(&mut a, "show", "sub/b.txt", "").unwrap();
-    assert_eq!(a.tree_sel.as_deref(), Some(format!("{d}/sub/b.txt").as_str()).filter(|_| !cfg!(windows)).or(a.tree_sel.as_deref()));
+    assert_eq!(a.tree_sel.as_deref().map(Path::new), Some(Path::new(&d).join("sub/b.txt").as_path()));
     for (action, path, to) in [("delete", "../fora.txt", ""), ("delete", ".", ""), ("delete", "sub/..", ""), ("rename", "a.txt", "../fora2.txt"), ("rename", "a.txt", ".."), ("move", "a.txt", ".."), ("move", "../fora.txt", "sub"), ("create", "../x.txt", ""),
         ("create", "a.txt", ""), ("rename", "a.txt", "sub"), ("delete", "nada", ""), ("move", "sub", "sub"), ("nada", "a.txt", "")] { assert!(file(&mut a, action, path, to).is_err(), "{action} {path} {to}"); }
     assert!(a.modal.is_none() && on("../fora.txt") && on("a.txt"));

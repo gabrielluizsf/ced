@@ -443,52 +443,17 @@ mod tests {
         assert!(parse_targets(&Value::Null).is_empty());
     }
 
-    /// Servidor falso em Python: responde initialize, hover e publica um diagnóstico no didOpen.
-    const FAKE: &str = r#"
-import sys, json
-def read():
-    h = {}
-    while True:
-        l = sys.stdin.buffer.readline()
-        if not l: return None
-        l = l.decode().strip()
-        if not l: break
-        k, v = l.split(':', 1); h[k.lower()] = v.strip()
-    return json.loads(sys.stdin.buffer.read(int(h['content-length'])))
-def send(m):
-    b = json.dumps(m).encode()
-    sys.stdout.buffer.write(b'Content-Length: %d\r\n\r\n' % len(b) + b); sys.stdout.buffer.flush()
-while True:
-    m = read()
-    if m is None: break
-    meth = m.get('method')
-    if meth == 'initialize':
-        send({'jsonrpc':'2.0','id':m['id'],'result':{'capabilities':{}}})
-    elif meth == 'textDocument/didOpen':
-        uri = m['params']['textDocument']['uri']
-        send({'jsonrpc':'2.0','id':99,'method':'window/workDoneProgress/create','params':{}})
-        send({'jsonrpc':'2.0','method':'textDocument/publishDiagnostics','params':{'uri':uri,'diagnostics':[{'range':{'start':{'line':0,'character':0},'end':{'line':0,'character':3}},'severity':1,'message':'ruim'}]}})
-    elif meth == 'textDocument/hover':
-        send({'jsonrpc':'2.0','id':m['id'],'result':{'contents':{'kind':'markdown','value':'doc **fake**'}}})
-    elif meth == 'exit':
-        break
-"#;
-
     fn recv(rx: &mpsc::Receiver<LspEvent>) -> Event { rx.recv_timeout(Duration::from_secs(10)).expect("evento do LSP").ev }
 
     #[test]
     fn talks_to_a_fake_server() {
-        let py = if cfg!(windows) { "python" } else { "python3" };
-        if Command::new(py).arg("--version").output().is_err() { eprintln!("{py} ausente: pulando"); return; }
         let dir = std::env::temp_dir().join(format!("ced-lsp-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let script = dir.join("fake.py");
-        std::fs::write(&script, FAKE).unwrap();
         let (tx, rx) = mpsc::channel();
         // direto, sem shell, como o Ced inicia os servidores de verdade
-        let launch = crate::lsp_launch::Launch { program: py.into(), args: vec![script.to_string_lossy().into_owned()], env: vec![], options: Value::Null };
+        let launch = crate::lsp_launch::Launch { program: crate::lsp_state_tests::fake().into(), args: vec!["hello".into()], env: vec![], options: Value::Null };
         let lsp = Lsp::launch(&launch, dir.to_str().unwrap(), 7, tx, Arc::new(|| {})).unwrap();
-        assert_eq!(lsp.name, py);
+        assert!(lsp.name.starts_with("fake-lsp"), "{}", lsp.name);
         assert!(matches!(recv(&rx), Event::Ready));
         assert!(lsp.is_ready() && !lsp.has_failed());
         lsp.did_open("file:///t.c", "c", 1, "int x;");

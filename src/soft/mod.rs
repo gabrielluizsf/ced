@@ -4,6 +4,8 @@ pub mod damage;
 mod fan;
 pub mod raster;
 mod ui;
+#[cfg(any(windows, test))]
+pub mod shifted;
 pub mod watch;
 pub mod window;
 

@@ -12,8 +12,8 @@ use std::path::Path;
 const MAX_LINES: u64 = 2000;
 const MAX_COMMAND: usize = 20_000;
 
-// fora do Linux não dá para saber se um terminal está ocupado
-pub(crate) fn free(p: &Pane) -> bool { !p.started() || (cfg!(target_os = "linux") && p.jobs().is_empty() && !p.has_pending()) }
+// no macOS não dá para saber se um terminal está ocupado
+pub(crate) fn free(p: &Pane) -> bool { !p.started() || (cfg!(any(target_os = "linux", windows)) && p.jobs().is_empty() && !p.has_pending()) }
 
 impl App {
     pub(crate) fn remote_terminals(&self) -> Value {

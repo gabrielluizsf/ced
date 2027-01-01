@@ -47,8 +47,10 @@ pub fn logs_in(dir: &Path, prefix: &str) -> Vec<Found> {
 
 #[cfg(target_os = "linux")]
 pub fn alive(pid: u64) -> bool { Path::new(&format!("/proc/{pid}")).exists() }
+#[cfg(windows)]
+pub fn alive(pid: u64) -> bool { u32::try_from(pid).is_ok_and(crate::winproc::alive) }
 /// Sem /proc: vale o registro da sessão, que o programa apaga ao sair.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn alive(_pid: u64) -> bool { true }
 
 /// Processos cujo nome começa com `name`.

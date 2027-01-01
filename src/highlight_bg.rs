@@ -362,7 +362,7 @@ mod tests {
 
     /// Medição (não roda por padrão): cargo test --release -- --ignored --nocapture bench_big
     #[test]
-    #[ignore]
+    #[ignore = "medição"]
     fn bench_big() {
         let hl = Highlighter::new();
         let text = sample(100_000);

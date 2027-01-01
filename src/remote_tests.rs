@@ -6,6 +6,11 @@ use eframe::egui;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
+/// Um programa que demora, e como ele aparece na lista do que está rodando.
+const LONG: (&str, &str) = if cfg!(windows) { ("ping -n 60 127.0.0.1", "-n 60") } else { ("sleep 60", "sleep 60") };
+
+fn at(d: &str, name: &str) -> String { std::path::Path::new(d).join(name).to_string_lossy().into_owned() }
+
 fn app(name: &str) -> (App, String) {
     let d = std::env::temp_dir().join(format!("ced-remote-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
@@ -22,28 +27,28 @@ fn app(name: &str) -> (App, String) {
 fn opens_reads_and_closes_files_without_taking_the_keyboard() {
     let (mut a, d) = app("open");
     a.focus = Focus::Term;
-    assert_eq!(a.asked("open", &json!({"path": "a.txt", "line": 2, "column": 3})), Ok(json!(format!("open: {d}/a.txt"))));
+    assert_eq!(a.asked("open", &json!({"path": "a.txt", "line": 2, "column": 3})), Ok(json!(format!("open: {}", at(&d, "a.txt")))));
     assert_eq!(a.docs[0].goto, Some((1, 2)));
     let s = a.asked("state", &Value::Null).unwrap();
-    assert_eq!((s["active_file"]["path"].as_str(), s["folder"].as_str()), (Some(format!("{d}/a.txt").as_str()), Some(d.as_str())));
+    assert_eq!((s["active_file"]["path"].as_str(), s["folder"].as_str()), (Some(at(&d, "a.txt").as_str()), Some(d.as_str())));
     assert_eq!(a.asked("problems", &json!({"path": "a.txt"})).unwrap()["problems"], json!([]));
     assert!(a.asked("close", &json!({"path": "a.txt"})).is_ok() && a.docs.is_empty());
-    for (op, x) in [("open", json!({"path": "nada.txt"})), ("open", json!({})), ("open", json!({"path": "/tmp"})), ("close", json!({"path": "a.txt"})), ("folder", json!({"path": "a.txt"})), ("theme", json!({"name": "x"})), ("rm", json!({})), ("run", json!({"what": "file"}))] {
+    for (op, x) in [("open", json!({"path": "nada.txt"})), ("open", json!({})), ("open", json!({"path": std::env::temp_dir()})), ("close", json!({"path": "a.txt"})), ("folder", json!({"path": "a.txt"})), ("theme", json!({"name": "x"})), ("rm", json!({})), ("run", json!({"what": "file"}))] {
         assert!(a.asked(op, &x).is_err(), "{op} {x}");
     }
 }
 
 /// O terminal onde um agente trabalha não pode receber Ctrl+C nem texto vindos de outro pedido.
 #[test]
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 fn running_a_file_never_touches_a_busy_terminal() {
     let (mut a, d) = app("run");
     std::fs::write(format!("{d}/x.py"), "print(1)\n").unwrap();
     a.ensure_panes();
     let first = a.active_term;
-    a.term_exec("sleep 60");
+    a.term_exec(LONG.0);
     let end = Instant::now() + Duration::from_secs(15);
-    while !a.panes[&first].jobs().iter().any(|j| j.contains("sleep 60")) {
+    while !a.panes[&first].jobs().iter().any(|j| j.contains(LONG.1)) {
         assert!(Instant::now() < end, "o sleep não começou");
         let pal = a.pal.clone();
         for p in a.panes.values_mut() { p.poll(&pal); }
@@ -55,7 +60,7 @@ fn running_a_file_never_touches_a_busy_terminal() {
     std::thread::sleep(Duration::from_millis(400));
     assert!(ran.is_ok(), "{ran:?}");
     assert_eq!(a.layout.count(), 2, "abriu outro terminal");
-    assert!(a.panes[&first].jobs().iter().any(|j| j.contains("sleep 60")), "o primeiro continua como estava");
+    assert!(a.panes[&first].jobs().iter().any(|j| j.contains(LONG.1)), "o primeiro continua como estava");
 }
 
 /// O texto de uma foto é vazio: salvar ou renomear nunca pode esvaziar o arquivo.
@@ -87,7 +92,7 @@ fn only_known_programs_and_clean_names_are_resumed() {
 }
 
 #[test]
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 fn continuing_opens_a_free_terminal_with_the_keyboard_there() {
     let (mut a, d) = app("resume");
     a.focus = Focus::Editor;
@@ -100,10 +105,10 @@ fn continuing_opens_a_free_terminal_with_the_keyboard_there() {
 }
 
 #[test]
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 fn an_agent_runs_reads_and_closes_a_terminal_but_never_types_in_a_busy_one() {
     let (mut a, d) = app("term");
-    let ran = a.asked("term_run", &json!({"command": "echo so-$((40+2)); sleep 60", "folder": d})).unwrap();
+    let ran = a.asked("term_run", &json!({"command": if cfg!(windows) { format!("echo so-42 && {}", LONG.0) } else { format!("echo so-$((40+2)); {}", LONG.0) }, "folder": d})).unwrap();
     let id = ran["id"].as_i64().unwrap() as i32;
     let end = Instant::now() + Duration::from_secs(15);
     let mut seen = Value::Null;

@@ -10,12 +10,33 @@ static SEEN: AtomicBool = AtomicBool::new(false);
 /// Mais do que um computador lento leva para o primeiro quadro.
 const PATIENCE: Duration = Duration::from_secs(20);
 
+/// Quadros à espera de o Windows mostrar o que foi desenhado.
+#[cfg(windows)]
+const LOOKS: u32 = 60;
+
+/// A janela aparece depois disto de qualquer jeito, mesmo sem a conferência terminar.
+#[cfg(windows)]
+const HIDDEN: Duration = Duration::from_secs(8);
+/// Quadros para o sistema receber a imagem já no lugar.
+#[cfg(windows)]
+const SETTLE: u32 = 3;
+
 /// Marca nossa no pedido de foto, para não confundir com as do agente.
 struct Mark;
 
-pub struct Watched { pub app: App, frames: u32, args: Vec<String> }
+pub struct Watched {
+    pub app: App,
+    frames: u32,
+    args: Vec<String>,
+    /// O que a placa desenhou, até saber se apareceu no lugar certo, e por quantos quadros ainda procurar.
+    #[cfg(windows)]
+    drawn: Option<(std::sync::Arc<egui::ColorImage>, u32)>,
+    /// Quadros que faltam para mostrar a janela.
+    #[cfg(windows)]
+    hidden: Option<u32>,
+}
 
-impl Watched { pub fn new(app: App, args: Vec<String>) -> Self { Watched { app, frames: 0, args } } }
+impl Watched { pub fn new(app: App, args: Vec<String>) -> Self { Watched { app, frames: 0, args, #[cfg(windows)] drawn: None, #[cfg(windows)] hidden: None } } }
 
 fn args_soft(args: &[String]) -> Vec<String> { std::iter::once(choose::FLAG.to_string()).chain(args.iter().cloned()).collect() }
 
@@ -56,20 +77,66 @@ impl Watched {
             _ => {}
         }
         let photo = ctx.input(|i| i.events.iter().find_map(|e| match e {
-            egui::Event::Screenshot { image, user_data, .. } if user_data.data.as_ref().is_some_and(|d| d.is::<Mark>()) => Some(blank(image)),
+            egui::Event::Screenshot { image, user_data, .. } if user_data.data.as_ref().is_some_and(|d| d.is::<Mark>()) => Some(image.clone()),
             _ => None,
         }));
-        match photo {
-            Some(true) => { self.frames = u32::MAX; self.swap(ctx); }
-            Some(false) => { self.frames = u32::MAX; SEEN.store(true, Ordering::Relaxed); choose::remember(&Past::Fine); }
+        match photo.map(|p| (blank(&p), p)) {
+            Some((true, _)) => { self.frames = u32::MAX; self.swap(ctx); }
+            Some((false, _photo)) => {
+                self.frames = u32::MAX;
+                SEEN.store(true, Ordering::Relaxed);
+                choose::remember(&Past::Fine);
+                #[cfg(windows)]
+                { self.drawn = Some((_photo, LOOKS)); }
+            }
             None => ctx.request_repaint(),
         }
+    }
+
+    #[cfg(windows)]
+    fn handle(frame: &eframe::Frame) -> Option<*mut std::ffi::c_void> {
+        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        match frame.window_handle().ok()?.as_raw() { RawWindowHandle::Win32(h) => Some(h.hwnd.get() as *mut std::ffi::c_void), _ => None }
+    }
+
+    /// O eframe só mostra a janela depois do primeiro quadro: dá tempo de escondê-la antes.
+    #[cfg(windows)]
+    fn hide(frame: &eframe::Frame) {
+        let Some(h) = Self::handle(frame) else { return };
+        crate::bare_window::curtain(h, true);
+        let h = h as isize;
+        std::thread::spawn(move || { std::thread::sleep(HIDDEN); crate::bare_window::curtain(h as _, false); });
+    }
+
+    /// Compara o que foi desenhado com o que o Windows mostra. Fora do lugar, os cliques errariam os botões.
+    #[cfg(windows)]
+    fn in_place(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        let Some(h) = Self::handle(frame) else { return };
+        match self.hidden.take() {
+            Some(0) => crate::bare_window::curtain(h, false),
+            Some(n) => { self.hidden = Some(n - 1); ctx.request_repaint(); }
+            None => {}
+        }
+        let Some((drawn, looks)) = self.drawn.take() else { return };
+        let seen = crate::bare_window::shown(h).and_then(|s| super::shifted::shifted(&drawn, &s, crate::bare_window::frame_of(h)));
+        match seen {
+            Some(true) => { crate::bare_window::strip(h); self.hidden = Some(SETTLE); }
+            Some(false) => self.hidden = Some(0),
+            // o sistema ainda pode estar mostrando o quadro anterior
+            None if looks > 0 => self.drawn = Some((drawn, looks - 1)),
+            None => self.hidden = Some(0),
+        }
+        ctx.request_repaint();
     }
 }
 
 impl eframe::App for Watched {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        #[cfg(windows)]
+        if self.frames == 0 { Self::hide(frame); }
         if self.frames != u32::MAX { self.check(ctx, frame); }
+        #[cfg(windows)]
+        self.in_place(ctx, frame);
         self.app.update(ctx, frame);
     }
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) { self.app.raw_input_hook(ctx, raw); }

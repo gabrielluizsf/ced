@@ -34,7 +34,19 @@ impl Request {
 }
 
 /// Grava inteiro: quem lê nunca vê metade.
-fn put(p: &Path, v: &Value) -> std::io::Result<()> { let tmp = p.with_extension("tmp"); std::fs::write(&tmp, v.to_string())?; std::fs::rename(tmp, p) }
+fn put(p: &Path, v: &Value) -> std::io::Result<()> { let tmp = p.with_extension("tmp"); std::fs::write(&tmp, v.to_string())?; patient(|| std::fs::rename(&tmp, p)) }
+
+/// No Windows outro programa (o antivírus, quase sempre) segura um arquivo novo por um instante: espera um pouco por ele.
+fn patient<T>(mut go: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    for _ in 0..50 {
+        match go() {
+            // acesso negado, arquivo em uso, trecho travado
+            Err(e) if cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)) => std::thread::sleep(Duration::from_millis(10)),
+            r => return r,
+        }
+    }
+    go()
+}
 
 fn dir() -> PathBuf { Store::local_dir().join("open") }
 fn lock_file(d: &Path) -> std::io::Result<File> { private_dir(d)?; OpenOptions::new().create(true).truncate(false).read(true).write(true).open(d.join("alive")) }
@@ -52,8 +64,9 @@ fn take(d: &Path, pid: u32) -> Vec<Request> {
         if to != "any" && to != pid.to_string() { return None; }
         let mine = d.join(format!("{id}.{pid}"));
         std::fs::rename(e.path(), &mine).ok()?;
-        let v = small_json(&mine);
-        let _ = std::fs::remove_file(&mine);
+        // já é deste Ced: não conseguir ler agora perderia o pedido
+        let v = patient(|| File::open(&mine).map(drop)).ok().and_then(|_| small_json(&mine));
+        let _ = patient(|| std::fs::remove_file(&mine));
         let v = v?;
         Some((at, Request { op: v.get("op")?.as_str()?.to_string(), args: v.get("args").cloned().unwrap_or(Value::Null), reply: d.join(format!("{id}.reply")) }))
     }).collect();
@@ -92,6 +105,9 @@ pub fn listen(ring: impl Fn(Request) + Send + 'static) {
 }
 
 /// O Ced em cujo terminal este processo roda.
+#[cfg(windows)]
+fn parent_ced() -> Option<u32> { crate::winproc::ancestors().into_iter().find(|p| p.name.eq_ignore_ascii_case("ced.exe")).map(|p| p.pid) }
+#[cfg(not(windows))]
 fn parent_ced() -> Option<u32> {
     super::owner::ancestors().into_iter().find(|p| std::fs::read_to_string(format!("/proc/{p}/comm")).is_ok_and(|c| c.trim() == "ced"))
 }
