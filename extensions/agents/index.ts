@@ -188,6 +188,12 @@ function again(root: Agent | undefined): Node[] {
   ])];
 }
 
+/** Botão que tira do painel um subagente que já acabou. */
+function over(a: Agent): Node[] {
+  if (!a.parent || a.state === 'working') return [];
+  return [ced.ibtn('check', 'finish', { payload: { id: a.id }, tip: t('This work is over: take it out of the list') })];
+}
+
 /** O título da conversa ou, ao trocar o nome do robô, o campo para isso. */
 function naming(a: Agent): Node[] {
   if (A.naming === a.id) return [ced.row([
@@ -207,7 +213,7 @@ function inspectAgent(a: Agent, agents: Agent[], links: AgentLink[], names: { [i
     : list(events.map(e => row(a.id, e)), t('Nothing happened yet.'));
   const end = a.state === 'working' ? Date.now() : a.updated;
   const top: Node[] = [
-    ced.row([ced.text(called(a), 'title'), ced.right([ced.ibtn('edit', 'rename', { payload: { id: a.id }, tip: t('Name this robot') }), ced.ibtn('x', 'clear', { tip: t('Close details') })])]),
+    ced.row([ced.text(called(a), 'title'), ced.right([...over(a), ced.ibtn('edit', 'rename', { payload: { id: a.id }, tip: t('Name this robot') }), ced.ibtn('x', 'clear', { tip: t('Close details') })])]),
     ...naming(a),
     ced.row([
       ced.chip(stateName(a), { color: COLOR[a.state] }),

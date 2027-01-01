@@ -54,6 +54,12 @@ fn lock_file(d: &Path) -> std::io::Result<File> { private_dir(d)?; OpenOptions::
 /// Existe um Ced aberto (que segura a trava)?
 fn someone(d: &Path) -> bool { lock_file(d).is_ok_and(|f| matches!(f.try_lock(), Err(std::fs::TryLockError::WouldBlock))) }
 
+/// O que o painel Agents mostra agora; `null` sem um Ced aberto (e não abre um).
+pub fn agents_panel(project: &str) -> Value {
+    if !someone(&dir()) { return Value::Null; }
+    match send("panel_read", json!({ "key": "agents/main" }), project, true) { Ok(Sent::Answer(Ok(Value::String(s)))) => serde_json::from_str(&s).unwrap_or(Value::Null), Ok(Sent::Answer(Ok(v))) => v, _ => Value::Null }
+}
+
 /// Pedidos para este Ced ou para qualquer um: vale o primeiro que renomear o arquivo.
 fn take(d: &Path, pid: u32) -> Vec<Request> {
     let mut v: Vec<(i64, Request)> = std::fs::read_dir(d).into_iter().flatten().flatten().filter_map(|e| {

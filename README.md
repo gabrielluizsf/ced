@@ -70,6 +70,7 @@ Codex does not pass the screen to its servers; add `env_vars = ["DISPLAY", "WAYL
 - It talks to the open Ced through a folder only your user can read; there is no network port.
 - An agent never types in a busy terminal: it cannot answer a permission prompt for you nor interrupt another agent.
 - In scripts: `ced --task step ID N running`.
+- Take a finished agent out of the panel with the ✓ on its details, or ask for it by name: `ced --task finish Maia` (`unfinish ID` brings it back). Its records are kept.
 
 ### Pictures
 

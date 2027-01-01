@@ -41,7 +41,9 @@ fn tools() -> Value {
         { "name": "task_image", "title": "Show a picture", "annotations": hints, "description": "Shows a picture (a render or screenshot; PNG, JPEG, WebP, GIF, BMP, ICO or TGA) next to the task.",
           "inputSchema": { "type": "object", "required": ["id", "path"], "properties": { "id": id, "path": { "type": "string", "description": "Absolute path of the picture" } } } },
         { "name": "task_reject", "title": "Reject a task", "annotations": hints, "description": "Moves a task to the Rejected tab when the user did not like its result, or back with rejected=false.",
-          "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": id, "rejected": { "type": "boolean" } } } }
+          "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": id, "rejected": { "type": "boolean" } } } },
+        { "name": "agent_finish", "title": "Take out a finished agent", "annotations": hints, "description": "Takes a finished agent out of the Agents panel, by the name on its card (e.g. Maia) or its id, or brings it back with finished=false (by id). Its records are kept. Only when the user asks: one that is still working stays.",
+          "inputSchema": { "type": "object", "required": ["agent"], "properties": { "agent": { "type": "string", "description": "Name on the card, or id" }, "finished": { "type": "boolean" } } } }
     ]);
     all.as_array_mut().into_iter().for_each(|v| v.extend(editor_tools::list()));
     all
@@ -80,6 +82,11 @@ impl Server {
             "task_reject" => {
                 let rejected = a.get("rejected").and_then(Value::as_bool).unwrap_or(true);
                 self.store.reject(text(a, "id")?, rejected).map(|_| if rejected { "Moved to Rejected." } else { "Moved back." }.into())
+            }
+            "agent_finish" => {
+                let who = text(a, "agent")?;
+                if a.get("finished").and_then(Value::as_bool) == Some(false) { return super::finish::bring_back(&self.store, who).map(|id| format!("{id} is back in the panel.")); }
+                super::finish::finish(&self.store, &super::cli::agents(), &|| door::agents_panel(&self.project), who).map(|id| format!("Taken out of the panel. To bring it back, use its id: {id}"))
             }
             _ => {
                 let op = editor_tools::op(name).ok_or_else(|| format!("unknown tool: {name}"))?;

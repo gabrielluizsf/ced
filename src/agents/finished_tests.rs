@@ -44,3 +44,19 @@ fn a_task_remembers_its_conversation() {
     assert_eq!((owner::recorded(&d, 7).as_deref(), owner::recorded(&d, 8), owner::recorded(&d, 9)), (Some("abc-1"), None, None));
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn a_subagent_leaves_when_the_user_says_so_even_with_the_conversation_open() {
+    let crew = |state| {
+        let mut s = world(vec![]);
+        s.agents[0].live = true;
+        let mut grand = agent("claude", "grand", Some("sub"), "/p", state);
+        grand.session = "a".into();
+        s.agents.push(grand);
+        s
+    };
+    let at = world(vec![]).agents[1].updated;
+    assert_eq!(left(crew("done"), &[("sub", at)]), ["a", "b", "c"], "sai com os que criou");
+    assert_eq!(left(crew("done"), &[("sub", at - 1)]).len(), 5, "trabalhou depois da marca: volta");
+    assert_eq!(left(crew("working"), &[("sub", at)]).len(), 5, "um dos seus ainda trabalha");
+}

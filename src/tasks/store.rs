@@ -118,6 +118,12 @@ impl Store {
         private_dir(&self.dir).and_then(|_| private_dir(&d)).and_then(|_| std::fs::write(d.join(id), "")).map_err(|e| e.to_string())
     }
 
+    /// Desfaz `finish_session`.
+    pub fn unfinish_session(&self, id: &str) -> Result<(), String> {
+        if !crate::agents::files::valid_id(id) { return Err(bad_id(id)); }
+        match std::fs::remove_file(self.dir.join("finished").join(id)) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()), _ => Ok(()) }
+    }
+
     /// Conversas dadas por acabadas e quando.
     pub fn finished_sessions(&self) -> std::collections::HashMap<String, i64> {
         std::fs::read_dir(self.dir.join("finished")).into_iter().flatten().flatten().filter_map(|e| Some((e.file_name().into_string().ok()?, regular(&e.path())?.1))).collect()
