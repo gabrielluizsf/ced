@@ -88,7 +88,6 @@ impl Solo {
         s.frame(vec![]);
         s
     }
-    pub fn busy(&self) -> bool { self.doc.colors.busy() }
     pub fn frame(&mut self, events: Vec<Event>) {
         self.time += 0.05;
         let input = egui::RawInput { time: Some(self.time), events, focused: true, screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1200.0, 700.0))), ..Default::default() };

@@ -129,16 +129,4 @@ mod tests {
         m.read();
         assert_eq!(m.now.temp, Some(63.0), "procura outro sensor");
     }
-
-    #[test]
-    #[ignore = "lê esta máquina e mede o custo"]
-    fn this_machine() {
-        let mut m = Meter::new("/proc".into(), "/sys/class".into());
-        m.read();
-        std::thread::sleep(FIRST);
-        m.read();
-        let t = Instant::now();
-        for _ in 0..200 { m.read(); }
-        println!("{:?}; {:?} por leitura", m.now, t.elapsed() / 200);
-    }
 }

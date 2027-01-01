@@ -247,26 +247,3 @@ fn opening_and_saving_never_touches_the_file() {
     let g = Tmp::new("wide.txt", &wide);
     assert!(app.open_doc(&g.0).is_none() && app.modal.is_some());
 }
-
-/// Medição: CED_BIG=arquivo cargo test big::tests::bench -- --ignored --nocapture
-#[test]
-#[ignore = "medição com um arquivo de CED_BIG"]
-fn bench() {
-    let path = std::env::var("CED_BIG").unwrap();
-    let rss = || std::fs::read_to_string("/proc/self/statm").map_or(0, |s| s.split(' ').nth(1).unwrap().parse::<usize>().unwrap() * 4096 >> 20);
-    let (ctx, hl, before) = (egui::Context::default(), Highlighter::new(), rss());
-    frame(&ctx, &mut BigView::open(&path, &ctx).unwrap(), &hl, vec![]);
-    let t0 = Instant::now();
-    let mut v = BigView::open(&path, &ctx).unwrap();
-    while !drawn(&frame(&ctx, &mut v, &hl, vec![])).iter().any(|s| s.contains("nota")) { std::thread::sleep(Duration::from_millis(1)); }
-    let first = t0.elapsed();
-    settle(&ctx, &mut v, &hl);
-    println!("texto na tela em {first:?}; arquivo inteiro percorrido em {:?}", t0.elapsed());
-    let t0 = Instant::now();
-    frame(&ctx, &mut v, &hl, vec![press(egui::Key::End, true)]);
-    settle(&ctx, &mut v, &hl);
-    println!("fim do arquivo, com cores, em {:?}", t0.elapsed());
-    let t0 = Instant::now();
-    for _ in 0..100 { frame(&ctx, &mut v, &hl, vec![press(egui::Key::PageUp, false)]); }
-    println!("cada quadro rolando: {:?}; memória a mais: {} MB", t0.elapsed() / 100, rss() - before);
-}

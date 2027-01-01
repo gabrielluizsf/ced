@@ -125,20 +125,6 @@ fn a_later_word_does_not_take_an_earlier_one() {
     assert_eq!(ask(&d, &w, "zh", "pt", "删除文件"), Some(Answer::Full("Excluir arquivo".into())));
 }
 
-#[test]
-#[ignore = "benchmark com CED_IDIOMAS_DIR: cargo test --release -- --ignored translate_bench --nocapture"]
-fn translate_bench() {
-    let w = full();
-    let d = Dictionary::default();
-    let t = std::time::Instant::now();
-    let _ = Glossary::new(&w);
-    let load = t.elapsed();
-    let all = rows(CORPUS);
-    let t = std::time::Instant::now();
-    for _ in 0..20 { for r in &all { let _ = ask(&d, &w, r[0], r[1], r[2]); } }
-    println!("índice do glossário: {load:?}; por texto: {:?}", t.elapsed() / (20 * all.len() as u32));
-}
-
 /// "未保存的文件" saía como posse ("Não salvo de arquivo").
 #[test]
 fn chinese_adjective_with_de_qualifies_the_noun() {

@@ -123,9 +123,6 @@ impl Drop for Job { fn drop(&mut self) { self.cancel.store(true, Ordering::Relax
 pub struct Colors { snap: Option<Arc<Snapshot>>, same: Same, page: Option<Snapshot>, page_same: Same, job: Option<Job>, page_only: bool, plain: bool, rev: u64 }
 
 impl Colors {
-    #[cfg(test)]
-    pub fn busy(&self) -> bool { self.job.is_some() }
-
     fn receive(&mut self) {
         while let Some(j) = &self.job {
             match j.rx.try_recv() {
@@ -358,21 +355,5 @@ mod tests {
             c.poll(&hl, &b, 0..b.len(), "LICENSE", theme_find("ice"), || {});
             assert!(c.job.is_none());
         }
-    }
-
-    /// Medição (não roda por padrão): cargo test --release -- --ignored --nocapture bench_big
-    #[test]
-    #[ignore = "medição"]
-    fn bench_big() {
-        let hl = Highlighter::new();
-        let text = sample(100_000);
-        let t0 = Instant::now();
-        let base = full(&hl, &text);
-        let whole = t0.elapsed();
-        let mut new = text.clone();
-        new.insert_str(text.len() / 2 / 100 * 100, "x");
-        let t0 = Instant::now();
-        again_from(&hl, &base, same(&text, &new), &new, "a.rs", 1);
-        println!("{} KB: inteiro {whole:?}, após uma edição {:?}", text.len() / 1024, t0.elapsed());
     }
 }

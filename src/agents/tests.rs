@@ -156,19 +156,6 @@ fn a_second_look_only_adds_what_is_new() {
     assert_eq!(s.agents[0].events.len(), first.agents[0].events.len());
 }
 
-/// Mede com os registros reais desta máquina: `cargo test real_logs -- --ignored --nocapture`.
-#[test]
-#[ignore = "lê os registros reais do Claude Code e mede o tempo"]
-fn real_logs() {
-    let mut w = World::local();
-    for n in 0..3 {
-        let t = std::time::Instant::now();
-        let s = w.refresh(now_ms());
-        println!("leitura {n}: {:?}, {} agentes, {} mensagens", t.elapsed(), s.agents.len(), s.links.len());
-        if n == 2 { for a in &s.agents { println!("  {} sub={} {} aberto={} eventos={} agora={} projeto={}", a.provider, a.parent.is_some(), a.state, a.live, a.events.len(), a.now.is_some(), crate::platform::file_name(&a.project)); } }
-    }
-}
-
 fn codex_line(at: &str, kind: &str, payload: Value) -> String { json!({"timestamp": at, "type": kind, "payload": payload}).to_string() }
 
 #[test]

@@ -11,5 +11,3 @@ pub mod window;
 
 #[cfg(test)]
 mod raster_tests;
-#[cfg(test)]
-mod bench_tests;

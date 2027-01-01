@@ -102,7 +102,6 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    #[ignore = "depende de permissões Unix para criar symlink e socket"]
     fn links_are_not_followed_and_a_failure_keeps_the_original() {
         let d = tmp("links");
         fs::write(d.join("segredo.txt"), "fica").unwrap();

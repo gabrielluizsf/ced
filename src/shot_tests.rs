@@ -152,46 +152,6 @@ fn save(path: &str, px: &[u8], w: usize, h: usize) {
     e.write_header().unwrap().write_image_data(px).unwrap();
 }
 
-/// Quanto custa um quadro animado do painel Agents, por parte. Rodar com `--release`.
-#[test]
-#[ignore = "medição: CED_SHOT_ROOT e os registros de agentes vêm do ambiente"]
-fn frame_cost() {
-    assert!(!crate::platform::config_dir().starts_with(crate::platform::home_dir()), "use um XDG_CONFIG_HOME fora da pasta do usuário");
-    let ctx = egui::Context::default();
-    egui_extras::install_image_loaders(&ctx);
-    let mut app = App::new(ctx.clone(), Settings::load(&crate::settings::default_file()));
-    app.load_extensions();
-    app.set_root(&std::env::var("CED_SHOT_ROOT").unwrap());
-    app.ext_open("agents/main");
-    while app.ext.host.agents.version() == 0 { std::thread::sleep(std::time::Duration::from_millis(50)); }
-    let mut frame = eframe::Frame::_new_kittest();
-    let (mut build, mut tess, mut cpu) = (0.0, 0.0, 0.0);
-    let used = || { let s = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap(); s.split(' ').next().unwrap().parse::<f64>().unwrap() / 1e6 };
-    let (mut vertices, mut meshes) = (0, 0);
-    for i in 0..330 {
-        if i == 30 { (build, tess, cpu) = (0.0, 0.0, used()); }
-        let input = egui::RawInput { time: Some(i as f64 * 0.033), screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1366.0, 768.0))), ..Default::default() };
-        let t = std::time::Instant::now();
-        let o = ctx.run(input, |ctx| app.update(ctx, &mut frame));
-        build += t.elapsed().as_secs_f64() * 1e3;
-        let t = std::time::Instant::now();
-        let prims = ctx.tessellate(o.shapes, 1.0);
-        tess += t.elapsed().as_secs_f64() * 1e3;
-        meshes = prims.len();
-        vertices = prims.iter().map(|p| match &p.primitive { epaint::Primitive::Mesh(m) => m.vertices.len(), _ => 0 }).sum();
-    }
-    println!("por quadro: montar {:.2} ms, triangular {:.2} ms, CPU {:.2} ms; {vertices} vértices em {meshes} malhas", build / 300.0, tess / 300.0, (used() - cpu) / 300.0);
-    let t = std::time::Instant::now();
-    for _ in 0..1000 { app.ext.host.render("agents/main", &HashMap::new()); }
-    println!("render guardado: {:.3} ms", t.elapsed().as_secs_f64());
-    let t = std::time::Instant::now();
-    for _ in 0..1000 { app.ext.host.panels(); }
-    println!("panels: {:.3} ms", t.elapsed().as_secs_f64());
-    let t = std::time::Instant::now();
-    for _ in 0..20 { app.ext.host.tick_now("agents/main"); app.ext.host.render("agents/main", &HashMap::new()); }
-    println!("redesenho da extensão: {:.2} ms", t.elapsed().as_secs_f64() * 50.0);
-}
-
 /// A tela pronta em pontos de imagem, com as letras de `font` e a escala `ppp`.
 pub(crate) fn raster_fonts(prims: &[egui::ClippedPrimitive], font: epaint::FontImage, ppp: f32, w: usize, h: usize) -> Vec<u8> {
     let texs = HashMap::from([(TextureId::default(), Tex { w: font.size[0], h: font.size[1], px: font.srgba_pixels(None).collect() })]);
