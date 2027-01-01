@@ -8,9 +8,9 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// No Windows um programa aberto não pode ser apagado, só renomeado: o antigo fica com este nome até a próxima abertura.
-const OLD: &str = "ced-old-";
+pub const OLD: &str = "ced-old-";
 
-fn exe_name(prefix: &str) -> String { format!("{prefix}{}{}", std::process::id(), std::env::consts::EXE_SUFFIX) }
+pub fn exe_name(prefix: &str) -> String { format!("{prefix}{}{}", std::process::id(), std::env::consts::EXE_SUFFIX) }
 
 pub fn install(exe: &Path, data: &[u8], works: impl Fn(&Path) -> Result<(), String>) -> Result<(), String> {
     let dir = exe.parent().ok_or("no folder")?;

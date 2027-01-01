@@ -39,6 +39,12 @@ impl App {
     pub fn start_updates(&self) {
         let Ok(exe) = std::env::current_exe() else { return };
         swap::clean(&exe);
+        #[cfg(windows)]
+        {
+            // avisar os outros programas pode demorar: fora da interface
+            let exe = exe.clone();
+            std::thread::spawn(move || crate::install::refresh_listing(&exe));
+        }
         if !updatable(&exe) { return; }
         let _ = EXE.set(exe);
         ON.store(!self.s.no_updates, Ordering::Relaxed);

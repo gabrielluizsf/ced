@@ -1,0 +1,3 @@
+# O ced.exe não pode depender da VCRUNTIME140.dll: ela não vem com o Windows, e a instalação falharia num PC limpo.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

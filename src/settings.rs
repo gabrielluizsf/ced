@@ -211,6 +211,9 @@ mod tests {
         let a = canonical(base.join("x").join(".").join("y").join("..").join("z").to_str().unwrap());
         assert_eq!(a, canonical(base.join("x").join("z").to_str().unwrap()));
         assert!(Path::new(&canonical("rel/ativo")).is_absolute());
+        // `ced .` e `ced ./` no terminal
+        let here = std::env::current_dir().unwrap();
+        for dot in [".", "./"] { assert_eq!(Path::new(&canonical(dot)), here, "{dot}"); }
     }
 
     #[test]

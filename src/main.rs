@@ -14,6 +14,16 @@ mod dll_search;
 #[cfg(windows)]
 mod bare_window;
 #[cfg(windows)]
+mod win_apps;
+#[cfg(windows)]
+mod win_menu;
+#[cfg(windows)]
+mod win_path;
+#[cfg(windows)]
+mod winreg;
+#[cfg(windows)]
+mod win_remove;
+#[cfg(windows)]
 mod winproc;
 #[cfg(test)]
 #[path = "../build/winres.rs"]
@@ -63,6 +73,8 @@ fn main() -> eframe::Result {
     let asked = args.iter().any(|a| a == soft::choose::FLAG);
     let args: Vec<String> = args.into_iter().filter(|a| a != soft::choose::FLAG).collect();
     let start = args.first().cloned();
+    #[cfg(windows)]
+    let start = start.map(win_menu::argument);
     let software = soft::choose::at_start(asked, &settings);
 
     let icon = egui::IconData { rgba: orb::raster(128, 0.9, theme::theme_find("phosphor"), 8.0), width: 128, height: 128 };

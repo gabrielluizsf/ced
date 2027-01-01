@@ -1,6 +1,7 @@
 //! `ced --install` / `ced --uninstall`: registra o editor para aparecer na busca do sistema, sem sudo/administrador.
 //! Linux: binário em `$PREFIX/bin` (padrão ~/.local), ícone e `ced.desktop` (launcher/menu/busca).
-//! Windows: binário em `%LOCALAPPDATA%\Programs\Ced`, `ced.ico` e atalho no Menu Iniciar (aparece na busca do Windows).
+//! Windows: binário em `%LOCALAPPDATA%\Programs\Ced`, `ced.ico`, atalho no Menu Iniciar (aparece na busca),
+//! lista de aplicativos, "Abrir no Ced" no botão direito e comando `ced` no terminal.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -48,7 +49,11 @@ fn copy_exe(src: &Path, dst: &Path) -> Result<bool, String> {
     fs::copy(src, &tmp).map_err(|e| format!("copy to {}: {e}", dst.display()))?;
     #[cfg(unix)]
     { use std::os::unix::fs::PermissionsExt; let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755)); }
-    let _ = fs::remove_file(dst);
+    // no Windows um programa aberto não pode ser apagado, mas pode mudar de nome; a próxima abertura limpa o antigo
+    if fs::remove_file(dst).is_err() && dst.exists() {
+        use crate::update::swap::{exe_name, OLD};
+        fs::rename(dst, dst.with_file_name(exe_name(OLD))).map_err(|e| format!("install {}: {e}", dst.display()))?;
+    }
     fs::rename(&tmp, dst).map_err(|e| format!("install {}: {e}", dst.display()))?;
     Ok(true)
 }
@@ -121,7 +126,17 @@ fn run_powershell(script: &str) -> Result<(), String> {
 #[cfg(windows)]
 pub fn install_windows(exe: &Path) -> Result<Report, String> {
     let (local, roaming) = win_dirs()?;
-    let p = win_paths(&local, &roaming);
+    install_windows_at(&win_paths(&local, &roaming), &KEYS, exe)
+}
+
+/// Onde, no registro, ficam a lista de aplicativos, o menu do botão direito e o PATH.
+#[cfg(windows)]
+struct Keys<'a> { apps: &'a str, classes: &'a str, path: &'a str }
+#[cfg(windows)]
+const KEYS: Keys = Keys { apps: crate::win_apps::KEY, classes: crate::win_menu::CLASSES, path: crate::win_path::KEY };
+
+#[cfg(windows)]
+fn install_windows_at(p: &WinPaths, keys: &Keys, exe: &Path) -> Result<Report, String> {
     let mut lines = Vec::new();
     if copy_exe(exe, &p.exe)? { lines.push(format!("binary     {}", p.exe.display())); } else { lines.push(format!("binary     {} (already installed)", p.exe.display())); }
     crate::orb::write_ico(&p.ico)?;
@@ -129,22 +144,45 @@ pub fn install_windows(exe: &Path) -> Result<Report, String> {
     mk_parent(&p.lnk)?;
     run_powershell(&shortcut_script(&p.lnk, &p.exe, &p.ico))?;
     lines.push(format!("shortcut   {}", p.lnk.display()));
+    crate::win_apps::register(keys.apps, &p.exe, &p.ico)?;
+    lines.push("apps list  Ced (Windows Settings > Apps)".into());
+    crate::win_menu::register(keys.classes, &p.exe, &p.ico)?;
+    lines.push("menu       right-click a file or folder > Open in Ced".into());
+    crate::win_path::add(keys.path, &p.dir)?;
+    lines.push("command    ced (in terminals opened from now on)".into());
     Ok(Report { lines })
 }
 
 #[cfg(windows)]
 pub fn uninstall_windows() -> Result<Report, String> {
     let (local, roaming) = win_dirs()?;
-    let p = win_paths(&local, &roaming);
+    Ok(uninstall_windows_at(&win_paths(&local, &roaming), &KEYS))
+}
+
+#[cfg(windows)]
+fn uninstall_windows_at(p: &WinPaths, keys: &Keys) -> Report {
     let mut lines = Vec::new();
     for f in [&p.lnk, &p.ico] { if fs::remove_file(f).is_ok() { lines.push(format!("removed    {}", f.display())); } }
-    // o .exe pode ser o processo em execução (não dá para apagar no Windows): tenta e avisa
+    for f in crate::update::swap::leftovers(&p.exe) { let _ = fs::remove_file(f); }
     if p.exe.exists() {
-        match fs::remove_file(&p.exe) { Ok(()) => lines.push(format!("removed    {}", p.exe.display())), Err(e) => lines.push(format!("could not remove {} ({e}) — delete it later", p.exe.display())) }
+        match crate::win_remove::program(&p.exe) { Ok(()) => lines.push(format!("removed    {}", p.exe.display())), Err(e) => lines.push(format!("could not remove {} ({e}) — delete it later", p.exe.display())) }
     }
     let _ = fs::remove_dir(&p.dir);
+    if crate::winreg::forget(keys.apps) { lines.push("removed    Ced from the apps list".into()); }
+    if crate::win_menu::forget(keys.classes) { lines.push("removed    Open in Ced from the right-click menu".into()); }
+    if crate::win_path::remove(keys.path, &p.dir) == Ok(true) { lines.push("removed    ced from the PATH".into()); }
     if lines.is_empty() { lines.push("nothing installed".into()); }
-    Ok(Report { lines })
+    Report { lines }
+}
+
+/// Lista de aplicativos, menu do botão direito e comando `ced` acompanham as atualizações; quem instalou antes de existirem também os recebe.
+#[cfg(windows)]
+pub fn refresh_listing(running: &Path) {
+    let Ok((local, roaming)) = win_dirs() else { return };
+    let p = win_paths(&local, &roaming);
+    if !crate::win_apps::outdated(crate::win_apps::KEY, running, &p.exe) { return; }
+    // a lista por último: é ela que diz que já foi feito
+    if crate::win_menu::register(crate::win_menu::CLASSES, &p.exe, &p.ico).and_then(|()| crate::win_path::add(crate::win_path::KEY, &p.dir)).is_ok() { let _ = crate::win_apps::register(crate::win_apps::KEY, &p.exe, &p.ico); }
 }
 
 #[cfg(not(windows))]
@@ -228,6 +266,36 @@ mod tests {
         assert_eq!(u.lines.len(), 3);
         assert!(!p.bin.exists() && !p.icon.exists() && !p.desktop.exists());
         assert_eq!(uninstall_unix(&prefix).lines, vec!["nothing installed".to_string()]);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Instala e desinstala de verdade, com o programa aberto, em pastas e numa chave só do teste.
+    #[cfg(windows)]
+    #[test]
+    fn windows_install_over_an_open_program_and_full_uninstall() {
+        let d = tmp("win dows");
+        let base = format!(r"Software\ced-test-install-{}", std::process::id());
+        let (key, classes, path) = (format!(r"{base}\apps"), format!(r"{base}\classes"), format!(r"{base}\env"));
+        let keys = Keys { apps: &key, classes: &classes, path: &path };
+        let ping = Path::new(&std::env::var_os("SystemRoot").unwrap()).join(r"System32\ping.exe");
+        let p = win_paths(&d.join("local"), &d.join("roaming"));
+        install_windows_at(&p, &keys, &ping).unwrap();
+        assert!(p.exe.is_file() && p.ico.is_file() && p.lnk.is_file());
+        assert!(crate::winreg::read(&key, "UninstallString").unwrap().contains(&*p.exe.to_string_lossy()));
+        assert_eq!(crate::winreg::raw(&path, "Path").unwrap().unwrap().1, p.dir.to_string_lossy());
+        let mut open = std::process::Command::new(&p.exe).args(["-n", "60", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let new = d.join("new.exe");
+        fs::write(&new, b"novo").unwrap();
+        install_windows_at(&p, &keys, &new).expect("instala por cima do programa aberto");
+        assert_eq!(fs::read(&p.exe).unwrap(), b"novo");
+        open.kill().unwrap();
+        open.wait().unwrap();
+        uninstall_windows_at(&p, &keys);
+        assert_eq!(crate::winreg::raw(&path, "Path").unwrap().unwrap().1, "");
+        assert!(!p.dir.exists() && !p.lnk.exists() && crate::winreg::read(&key, "DisplayName").is_none());
+        assert_eq!(uninstall_windows_at(&p, &keys).lines, ["nothing installed"]);
+        crate::winreg::forget(&base);
         fs::remove_dir_all(&d).unwrap();
     }
 

@@ -27,7 +27,7 @@ make uninstall
 Without `make`: `cargo run --release -- --install` (and `-- --uninstall`).
 
 - **Linux:** binary in `~/.local/bin`, icon and `ced.desktop` in `~/.local/share` (change it with `make install PREFIX=/other/place`). Make sure `~/.local/bin` is in your `PATH`.
-- **Windows:** binary in `%LOCALAPPDATA%\Programs\Ced` and a **Ced** shortcut in the Start Menu, which is what makes it show up in Windows search. On Windows, `make` comes from Git for Windows/MSYS2 (`make`) or `choco install make`.
+- **Windows:** binary in `%LOCALAPPDATA%\Programs\Ced`, a **Ced** shortcut in the Start Menu (Windows search), **Open in Ced** when you right-click a file or folder, the `ced` command in new terminals (`ced ./`), and an entry in Settings > Apps, where you can uninstall it. On Windows, `make` comes from Git for Windows/MSYS2 (`make`) or `choco install make`.
 
 The installation is done by `ced --install` itself, so the Makefile is the same on both systems.
 
