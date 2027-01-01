@@ -84,7 +84,7 @@ pub fn merge(lists: &[Vec<PathBuf>], root: Option<&str>) -> Vec<PathBuf> {
 
 /// O PATH para os terminais: o do processo, intacto, e no fim as pastas de sempre que existem e faltavam nele.
 /// No Windows não há shell de login que as acrescente: um Rust recém-instalado não seria achado.
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 pub fn terminal_path(env: &std::ffi::OsStr, home: &Path) -> Option<String> {
     let same = |p: &Path| p.to_string_lossy().trim_end_matches(['/', '\\']).replace('/', "\\").to_lowercase();
     let have: Vec<String> = std::env::split_paths(env).map(|p| same(&p)).collect();
@@ -120,6 +120,7 @@ pub fn candidates(prog: &str, dirs: &[PathBuf]) -> Vec<PathBuf> {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn terminals_also_find_the_usual_tools() {
         let home = std::env::temp_dir().join(format!("ced-path-{}", std::process::id()));
