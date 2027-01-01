@@ -1,10 +1,10 @@
-//! Diálogos: busca rápida, prompts, confirmações, ajustes e atalhos.
+//! Diálogos: prompts, confirmações, ajustes e atalhos.
 use crate::app::*;
 use crate::i18n::{tr, tr_args};
 use crate::keymap::{self, SetResult};
 use crate::theme::{col, mixc, with_alpha};
 use crate::ui::take_key;
-use eframe::egui::{self, text::LayoutJob, text::TextFormat, Align2, Color32, FontId, Id, Key, Pos2, RichText, Sense, Vec2};
+use eframe::egui::{self, Align2, Color32, FontId, Id, Key, Pos2, RichText, Sense, Vec2};
 
 /// Cartão de tema: fundo do tema, quatro cores de destaque e o nome. Borda de acento quando selecionado.
 pub fn theme_swatch(ui: &mut egui::Ui, th: &crate::theme::Theme, selected: bool) -> egui::Response {
@@ -32,72 +32,17 @@ pub fn swatch(ui: &mut egui::Ui, name: &str, c: &[&str; 14], selected: bool) -> 
 
 /// Fundo escuro atrás das janelas. Fica uma camada abaixo delas (`Foreground`): na mesma camada, um clique
 /// fora da janela traria o fundo para a frente, escurecendo a janela e bloqueando os botões.
-fn backdrop(ctx: &egui::Context) {
+pub(crate) fn backdrop(ctx: &egui::Context) -> egui::Response {
     egui::Area::new(Id::new("modal-backdrop")).order(egui::Order::Middle).fixed_pos(Pos2::ZERO).show(ctx, |ui| {
         let r = ctx.screen_rect();
         ui.painter().rect_filled(r, 0.0, Color32::from_black_alpha(110));
-        ui.allocate_rect(r, Sense::click_and_drag());
-    });
+        ui.allocate_rect(r, Sense::click_and_drag())
+    }).inner
 }
 
 pub enum After { None, Close, Run(Box<dyn FnOnce(&mut App)>) }
 
 impl App {
-    pub fn ui_search(&mut self, ctx: &egui::Context) {
-        if !self.search.open { return; }
-        let t = self.theme;
-        if take_key(ctx, Key::Escape, false, false, false) { self.search_close(); return; }
-        let n = self.search.hits.len();
-        let mut moved = false;
-        if take_key(ctx, Key::ArrowDown, false, false, false) && n > 0 { self.search.sel = (self.search.sel + 1) % n; moved = true; }
-        if take_key(ctx, Key::ArrowUp, false, false, false) && n > 0 { self.search.sel = (self.search.sel + n - 1) % n; moved = true; }
-        let enter = take_key(ctx, Key::Enter, false, false, false);
-        let mut pick: Option<usize> = None;
-        let root = self.root.clone().unwrap_or_default();
-        egui::Window::new("search").order(egui::Order::Foreground).title_bar(false).collapsible(false).resizable(false)
-            .anchor(Align2::CENTER_TOP, [0.0, 70.0]).fixed_size([660.0, 0.0]).show(ctx, |ui| {
-                let r = ui.add(egui::TextEdit::singleline(&mut self.search.query).hint_text(tr("Search files and contents…")).desired_width(f32::INFINITY).font(FontId::proportional(16.0)));
-                if self.search.focus { r.request_focus(); self.search.focus = false; }
-                if r.changed() { self.search.changed_at = Some(std::time::Instant::now()); }
-                ui.add_space(4.0);
-                ui.label(RichText::new(if self.search.running { tr("searching…").to_string() } else { tr_args("{n} result(s)", &[("n", &n)]) }).size(11.0).color(t.c_dim()));
-                ui.separator();
-                egui::ScrollArea::vertical().max_height(380.0).auto_shrink([false, true]).show(ui, |ui| {
-                    for (i, h) in self.search.hits.iter().enumerate() {
-                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
-                        if i == self.search.sel { ui.painter().rect_filled(rect, 4.0, t.c_select()); }
-                        else if resp.hovered() { ui.painter().rect_filled(rect, 4.0, t.c_hover()); }
-                        let kind = crate::icons::kind_for(&h.path, false, false);
-                        crate::file_icons::paint(ui, egui::Rect::from_center_size(Pos2::new(rect.left() + 14.0, rect.center().y), Vec2::splat(16.0)), &h.path, kind, t, 0.0);
-                        let mut job = LayoutJob::default();
-                        let f = |c: Color32| TextFormat { font_id: FontId::proportional(13.0), color: c, ..Default::default() };
-                        if h.by_name { job.append(&h.rel, 0.0, f(t.c_fg())); }
-                        else {
-                            job.append(&format!("{}:{}   ", h.rel, h.line), 0.0, f(t.c_dim()));
-                            let chars: Vec<char> = h.snippet.chars().collect();
-                            let (a, b) = (h.snip_match.0.min(chars.len()), h.snip_match.1.min(chars.len()));
-                            job.append(&chars[..a].iter().collect::<String>(), 0.0, TextFormat { font_id: FontId::monospace(12.5), color: t.c_fg(), ..Default::default() });
-                            job.append(&chars[a..b].iter().collect::<String>(), 0.0, TextFormat { font_id: FontId::monospace(12.5), color: t.c_accent(), background: with_alpha(t.c_accent(), 0.2), ..Default::default() });
-                            job.append(&chars[b..].iter().collect::<String>(), 0.0, TextFormat { font_id: FontId::monospace(12.5), color: t.c_fg(), ..Default::default() });
-                        }
-                        job.wrap.max_width = rect.width() - 36.0;
-                        job.wrap.max_rows = 1;
-                        let g = ui.fonts(|fo| fo.layout_job(job));
-                        ui.painter().galley(Pos2::new(rect.left() + 28.0, rect.center().y - g.size().y / 2.0), g, t.c_fg());
-                        if resp.clicked() { pick = Some(i); }
-                        if i == self.search.sel && moved { resp.scroll_to_me(None); }
-                    }
-                });
-            });
-        if enter && n > 0 { pick = Some(self.search.sel.min(n - 1)); }
-        if let Some(i) = pick {
-            let h = self.search.hits[i].clone();
-            self.search_close();
-            let _ = &root;
-            if h.by_name { self.open_doc(&h.path); } else { self.open_at(&h.path, h.line.saturating_sub(1), h.col); }
-        }
-    }
-
     pub fn ui_modal(&mut self, ctx: &egui::Context) {
         let Some(mut m) = self.modal.take() else { return };
         backdrop(ctx);
