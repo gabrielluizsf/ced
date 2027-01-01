@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.4.0
+
+### New
+
+- **git:** compare a changed file before and after, side by side
+- **windows:** open from the right-click menu and the terminal, and uninstall from Settings
+- **search:** center the quick search in a cleaner card
+- **lsp:** show the installer code before installing a language server
+- **git:** leave the comparison only through the back button
+
+### Fixed
+
+- **windows:** make the window respond to the mouse and open without a black frame
+- **terminal:** never run or test in a terminal that is in use
+- **topbar:** move the icon, not the window, when dragging it
+- **terminal:** find the usual developer tools on Windows
+- **windows:** give the program as much stack as on Linux so it opens
+- **windows:** open inside small screens and redraw what was off the screen
+
 ## v0.3.0
 
 ### New
