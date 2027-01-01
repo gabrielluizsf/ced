@@ -161,6 +161,11 @@ impl App {
         self.ensure_panes();
         let leaves = self.layout.leaves();
         if let Some(id) = leaves.iter().find(|id| self.panes.get(id).is_some_and(crate::remote_term::free)) { return Ok(*id); }
+        self.split_last()
+    }
+
+    pub(crate) fn split_last(&mut self) -> Result<i32, String> {
+        let leaves = self.layout.leaves();
         if leaves.len() >= MAX_PANES { return Err(tr("all terminals are busy").into()); }
         let id = leaves.last().and_then(|l| self.layout.split(*l, crate::term_layout::SplitDir::Right)).ok_or_else(|| tr("all terminals are busy").to_string())?;
         self.ensure_panes();

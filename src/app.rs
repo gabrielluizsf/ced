@@ -721,15 +721,6 @@ impl App {
 
     pub fn all_jobs(&self) -> Vec<String> { self.panes.values().flat_map(|p| p.jobs()).collect() }
 
-    pub fn term_exec(&mut self, cmd: &str) {
-        self.term_visible = true;
-        self.ensure_panes();
-        let (cwd, wake, id) = (self.term_cwd(), self.wake.clone(), self.active_term);
-        if let Some(p) = self.panes.get_mut(&id) {
-            if let Err(e) = p.exec(cmd, &cwd, wake) { self.status = format!("Terminal: {e}"); }
-        }
-    }
-
     // ---------------- testes do projeto ----------------
     /// Roda os testes do projeto: uma suíte por linguagem detectada na pasta (cada uma em seu terminal).
     /// Sem suítes e com arquivo aberto, cai no teste do arquivo atual.
@@ -742,26 +733,6 @@ impl App {
         }
         for i in 0..self.docs.len() { if self.docs[i].dirty { self.save_doc(i); } }
         self.run_suites(&root, &suites);
-    }
-
-    pub fn run_suites(&mut self, root: &str, suites: &[crate::suites::Suite]) {
-        self.term_visible = true;
-        self.ensure_panes();
-        // garante um terminal por suíte, dividindo o último
-        let dir = SplitDir::Right;
-        while self.layout.count() < suites.len() {
-            let last = *self.layout.leaves().last().unwrap();
-            if self.layout.split(last, dir).is_none() { break; }
-        }
-        self.ensure_panes();
-        let (wake, ids) = (self.wake.clone(), self.layout.leaves());
-        for (id, st) in ids.iter().zip(suites) {
-            if let Some(p) = self.panes.get_mut(id) {
-                p.label = st.label(root);
-                if let Err(e) = p.exec(&st.cmd, &st.dir, wake.clone()) { self.status = format!("Terminal: {e}"); }
-            }
-        }
-        self.status(tr_args("Testing: {suites}", &[("suites", &suites.iter().map(|s| s.label(root)).collect::<Vec<_>>().join(" + "))]));
     }
 
     // ---------------- comandos ----------------

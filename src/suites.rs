@@ -54,14 +54,15 @@ fn in_dir(f: Flavor, dir: &Path) -> Vec<Suite> {
     let d = dir.to_string_lossy().to_string();
     let go = cd(f, &d);
     let mut v = Vec::new();
-    let mut add = |lang: &'static str, tail: String| v.push(Suite { lang, dir: d.clone(), cmd: format!("{go} && {tail}") });
-    if has(dir, "Cargo.toml") { add("Rust", "cargo test".into()); }
-    if has(dir, "go.mod") { add("Go", "go test -v ./...".into()); }
-    if has(dir, "package.json") && node_has_test_script(dir) { add("Node", "npm test".into()); }
-    if has(dir, "pom.xml") { add("Java", "mvn test".into()); }
-    else if has(dir, "build.gradle") || has(dir, "build.gradle.kts") { add("Java", "gradle test".into()); }
-    if has(dir, "build.zig") { add("Zig", "zig build test".into()); }
-    if has(dir, "Makefile") && read(dir, "Makefile").lines().any(|l| l.starts_with("test:")) { add("C/C++", "make test".into()); }
+    let add = |v: &mut Vec<Suite>, lang: &'static str, tail: String| v.push(Suite { lang, dir: d.clone(), cmd: format!("{go} && {tail}") });
+    if has(dir, "Cargo.toml") { add(&mut v, "Rust", "cargo test".into()); }
+    if has(dir, "go.mod") { add(&mut v, "Go", "go test -v ./...".into()); }
+    if has(dir, "package.json") && node_has_test_script(dir) { add(&mut v, "Node", "npm test".into()); }
+    if has(dir, "pom.xml") { add(&mut v, "Java", "mvn test".into()); }
+    else if has(dir, "build.gradle") || has(dir, "build.gradle.kts") { add(&mut v, "Java", "gradle test".into()); }
+    if has(dir, "build.zig") { add(&mut v, "Zig", "zig build test".into()); }
+    // ao lado de outra linguagem, o Makefile costuma só chamar os testes dela: rodariam duas vezes
+    if v.is_empty() && has(dir, "Makefile") && read(dir, "Makefile").lines().any(|l| l.starts_with("test:")) { add(&mut v, "C/C++", "make test".into()); }
     if has_py_tests(dir) {
         let py = match f { Flavor::Sh => "python3", Flavor::Cmd => "python" };
         let has_init = dir.join("tests").join("__init__.py").exists();
@@ -71,7 +72,7 @@ fn in_dir(f: Flavor, dir: &Path) -> Vec<Suite> {
                 Flavor::Cmd => format!("set PYTHONPATH=. && {py} -m unittest discover -v -s tests"),
             }
         } else { format!("{py} -m unittest discover -v") };
-        add("Python", tail);
+        add(&mut v, "Python", tail);
     }
     v
 }
@@ -151,6 +152,9 @@ mod tests {
         let s = discover(SH, d.to_str().unwrap());
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].lang, "C/C++");
+        w(&d, "Cargo.toml", "");
+        let s = discover(SH, d.to_str().unwrap());
+        assert_eq!(s.iter().map(|s| s.lang).collect::<Vec<_>>(), ["Rust"], "o Makefile rodaria os mesmos testes de novo");
         std::fs::remove_dir_all(d).unwrap();
     }
 
