@@ -28,6 +28,7 @@ extern "system" {
     fn SendNotifyMessageW(h: Hwnd, m: u32, w: usize, l: isize) -> i32;
     fn PrintWindow(h: Hwnd, dc: *mut c_void, flags: u32) -> i32;
     fn SetProcessDPIAware() -> i32;
+    fn SetWindowPos(h: Hwnd, after: Hwnd, x: i32, y: i32, w: i32, ht: i32, f: u32) -> i32;
     fn mouse_event(f: u32, x: i32, y: i32, d: u32, e: usize);
     fn SystemParametersInfoW(a: u32, n: u32, p: *mut c_void, f: u32) -> i32;
 }
@@ -169,6 +170,7 @@ fn what_is_drawn_is_in_place_and_the_window_buttons_work() {
     let first = ced.rect();
     let mut work = Rect::default();
     unsafe { SystemParametersInfoW(0x30, 0, &mut work as *mut Rect as *mut c_void, 0) };
+    if no_card() { assert!(first.l >= work.l && first.t >= work.t && first.r <= work.r && first.b <= work.b, "abriu para fora da tela: {first:?} em {work:?}"); }
     for _ in 0..3 {
         ced.click("maximizar", MAXIMIZE, || unsafe { IsZoomed(ced.h) } != 0);
         // maximizada não há linha em volta; a barra de tarefas continua livre
@@ -177,6 +179,16 @@ fn what_is_drawn_is_in_place_and_the_window_buttons_work() {
         ced.click("restaurar", MAXIMIZE, || unsafe { IsZoomed(ced.h) } == 0);
         until("a imagem no lugar depois de restaurar", || ced.framed());
         assert_eq!(ced.rect(), first);
+    }
+    // redesenhado com um pedaço para fora da tela e trazido de volta: nada fica sem desenho
+    if no_card() {
+        let go = |x, y| unsafe { SetWindowPos(ced.h, std::ptr::null_mut(), x, y, 0, 0, 0x15) };
+        for (x, y) in [(work.r - 300, first.t), (first.l, work.b - 200), (work.l - 200, first.t)] {
+            go(x, y);
+            for how in [3, 9] { unsafe { ShowWindow(ced.h, how) }; std::thread::sleep(Duration::from_millis(700)); }
+            go(first.l, first.t);
+            until("a imagem inteira depois de voltar para a tela", || ced.framed());
+        }
     }
     ced.click("minimizar", MINIMIZE, || unsafe { IsIconic(ced.h) } != 0);
     unsafe { ShowWindow(ced.h, 9) };

@@ -53,6 +53,11 @@ pub fn run(view: egui::ViewportBuilder, make: Make) -> Res<()> {
 impl Runner {
     fn open(&mut self, el: &ActiveEventLoop) -> Res<()> {
         let window = Rc::new(egui_winit::create_window(&self.ctx, el, &self.view.clone().with_visible(false))?);
+        #[cfg(windows)]
+        {
+            use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            if let RawWindowHandle::Win32(h) = window.window_handle()?.as_raw() { crate::bare_window::fit(h.hwnd.get() as _); }
+        }
         let surface = softbuffer::Surface::new(&softbuffer::Context::new(window.clone())?, window.clone())?;
         let state = egui_winit::State::new(self.ctx.clone(), egui::ViewportId::ROOT, &window, Some(window.scale_factor() as f32), window.theme(), Some(8192));
         let mut info = egui::ViewportInfo::default();
@@ -117,6 +122,16 @@ impl Live {
         if let Some(e) = event { self.state.egui_input_mut().events.push(e); self.window.request_redraw(); }
     }
 
+    /// O Windows só guarda o que se desenha dentro da tela: o pedaço que estava para fora volta vazio.
+    #[cfg(windows)]
+    fn show_again(&mut self) -> Res<()> {
+        let s = self.window.inner_size();
+        if !self.shown || self.size != (s.width, s.height) || s.width == 0 || s.height == 0 { return Ok(()); }
+        let mut buf = self.surface.buffer_mut()?;
+        if buf.age() != 1 { buf.copy_from_slice(&self.canvas); }
+        Ok(buf.present()?)
+    }
+
     /// A tela como está agora, para as fotos que o agente pede.
     fn picture(&self) -> Option<egui::ColorImage> {
         let size = [self.size.0 as usize, self.size.1 as usize];
@@ -163,6 +178,8 @@ impl ApplicationHandler<Wake> for Runner {
         match &event {
             WindowEvent::RedrawRequested => return self.draw(el),
             WindowEvent::CloseRequested => if let Some(l) = &mut self.live { l.info.events.push(egui::ViewportEvent::Close); l.window.request_redraw(); },
+            #[cfg(windows)]
+            WindowEvent::Moved(_) => if let Some(Err(e)) = self.live.as_mut().map(Live::show_again) { return self.fail(el, e); },
             // outra janela pode ter coberto esta
             WindowEvent::Occluded(false) | WindowEvent::Resized(_) => if let Some(l) = &mut self.live { l.size = (0, 0); },
             _ => {}

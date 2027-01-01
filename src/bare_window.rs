@@ -104,13 +104,36 @@ fn on_screen(h: Hwnd, l: isize) -> Point {
     p
 }
 
-/// Sem moldura, o sistema maximizaria por cima da barra de tarefas.
-fn leave_taskbar(h: Hwnd, out: &mut MinMax) {
+/// O monitor desta janela.
+fn monitor(h: Hwnd) -> Option<Monitor> {
     let mut i = Monitor { size: std::mem::size_of::<Monitor>() as u32, ..Default::default() };
     // SAFETY: `i` declara o próprio tamanho e vale durante a chamada.
-    if unsafe { GetMonitorInfoW(MonitorFromWindow(h, 2), &mut i) } == 0 { return; }
+    (unsafe { GetMonitorInfoW(MonitorFromWindow(h, 2), &mut i) } != 0).then_some(i)
+}
+
+/// Sem moldura, o sistema maximizaria por cima da barra de tarefas.
+fn leave_taskbar(h: Hwnd, out: &mut MinMax) {
+    let Some(i) = monitor(h) else { return };
     out.max_pos = Point { x: i.work.l - i.all.l, y: i.work.t - i.all.t };
     out.max_size = Point { x: i.work.r - i.work.l, y: i.work.b - i.work.t };
+}
+
+/// O retângulo dentro da área livre da tela: diminui se não couber e só anda o necessário.
+fn fitted(r: Rect, work: Rect) -> Rect {
+    let along = |a: i32, b: i32, lo: i32, hi: i32| { let n = (b - a).min(hi - lo); let a = a.min(hi - n).max(lo); (a, a + n) };
+    let ((l, r_), (t, b)) = (along(r.l, r.r, work.l, work.r), along(r.t, r.b, work.t, work.b));
+    Rect { l, t, r: r_, b }
+}
+
+/// Numa tela pequena a janela abriria com os botões do lado de fora. Chame antes de mostrá-la.
+pub fn fit(h: Hwnd) {
+    let (Some(i), mut r) = (monitor(h), Rect::default()) else { return };
+    // SAFETY: `h` é a janela viva do Ced; `r` vale durante a chamada.
+    unsafe {
+        if GetWindowRect(h, &mut r) == 0 { return; }
+        let f = fitted(r, i.work);
+        if f != r { SetWindowPos(h, std::ptr::null_mut(), f.l, f.t, f.r - f.l, f.b - f.t, SWP_NOZORDER_NOACTIVATE); }
+    }
 }
 
 fn before(h: Hwnd, m: u32, w: usize, l: isize) -> isize {
@@ -218,6 +241,16 @@ pub fn shown(h: Hwnd) -> Option<ColorImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_bigger_than_the_screen_opens_inside_it() {
+        let work = Rect { l: 0, t: 0, r: 1024, b: 728 };
+        let go = |l, t, r, b| { let o = fitted(Rect { l, t, r, b }, work); (o.l, o.t, o.r, o.b) };
+        assert_eq!(go(26, 26, 1306, 826), (0, 0, 1024, 728));
+        assert_eq!(go(500, 100, 1300, 500), (224, 100, 1024, 500), "só anda");
+        assert_eq!(go(-50, 10, 750, 600), (0, 10, 800, 600));
+        assert_eq!(go(10, 20, 810, 620), (10, 20, 810, 620), "a que cabe não muda");
+    }
 
     #[test]
     fn the_opposite_side_stays_and_the_minimum_is_kept() {
