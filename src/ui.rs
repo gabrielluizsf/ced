@@ -72,6 +72,7 @@ impl eframe::App for App {
         });
         self.ui_popups(ctx);
         self.ui_search(ctx);
+        self.ui_lsp_script(ctx);
         self.ui_modal(ctx);
         self.ext_review_window(ctx);
         window_edges::paint(ctx, self.theme);

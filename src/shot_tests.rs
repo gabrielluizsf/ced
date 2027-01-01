@@ -94,6 +94,11 @@ fn shot() {
             let r = Release { tag: "v0.2.0".into(), notes: String::new() };
             app.on_update(if k == "ready" { Event::Done(r, Ok(())) } else { Event::Found(r) });
         } }
+        // CED_SHOT_INSTALLER: a pergunta de instalar o servidor desta extensão de arquivo, com o código aberto
+        if i == 4 { if let Ok(x) = std::env::var("CED_SHOT_INSTALLER") { let l = crate::lang::detect(&x).unwrap(); app.modal = Some(crate::app::Modal::Confirm { msg: format!("The {} language server is not installed.", l.name), ok: "Install".into(), danger: false, action: crate::app::ConfirmAction::InstallLsp(l) }); if std::env::var_os("CED_SHOT_CODE").is_some() { app.show_lsp_script(l); } } }
+        // CED_SHOT_FIND: a busca rápida com este texto; vazio mostra só o campo
+        if i == 4 { if let Ok(q) = std::env::var("CED_SHOT_FIND") { app.search_show(); app.search.query = q; app.start_search(); } }
+        if i == 30 { while app.search.running { app.tick(); std::thread::sleep(std::time::Duration::from_millis(20)); } }
         if i == 4 { if let Ok(l) = std::env::var("CED_SHOT_SETTINGS") { app.modal = Some(crate::app::Modal::Settings); app.ext.link = l; } }
         // CED_SHOT_EXT: abre o painel; CED_SHOT_PICK: extensão escolhida na tela delas
         if i == 4 { if let Ok(k) = std::env::var("CED_SHOT_EXT") { app.ext_open(&k); app.ext.view.picked = std::env::var("CED_SHOT_PICK").ok().map(|id| (id.clone(), crate::ext::bundled::EXTENSIONS.iter().any(|b| b.id == id))); } }
@@ -101,8 +106,9 @@ fn shot() {
         if let Ok(c) = std::env::var("CED_SHOT_TERM") { if i == 6 { app.term_exec(&c); } else if i == 20 { std::thread::sleep(std::time::Duration::from_secs(1)); } else if i == 34 { app.modal = None; app.status.clear(); } }
         if i == 6 { if let Ok(n) = std::env::var("CED_SHOT_LICENSE") { app.licenses.open = true; app.licenses.chosen = n.parse().ok(); } }
         // imagens carregam fora da interface
-        if (20..30).contains(&i) { std::thread::sleep(std::time::Duration::from_millis(40)); }
-        if i == 4 { for (a, p) in &actions { app.ext.host.event(&std::env::var("CED_SHOT_EXT").unwrap_or_else(|_| "agents/main".into()), a, p, &HashMap::new()); } }
+        if (20..30).contains(&i) { std::thread::sleep(std::time::Duration::from_millis(num("CED_SHOT_WAIT", 40) as u64)); }
+        // CED_SHOT_ACT_AT: em que quadro, para a extensão já ter lido o que precisa
+        if i == num("CED_SHOT_ACT_AT", 4) { for (a, p) in &actions { app.ext.host.event(&std::env::var("CED_SHOT_EXT").unwrap_or_else(|_| "agents/main".into()), a, p, &HashMap::new()); } }
         // CED_SHOT_SCROLL: rola até o fim o que está no centro da tela
         let events = if (8..14).contains(&i) && std::env::var_os("CED_SHOT_SCROLL").is_some() {
             vec![egui::Event::PointerMoved(Pos2::new(w as f32 / 2.0, h as f32 / 2.0)), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, -4000.0), modifiers: Default::default() }]

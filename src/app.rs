@@ -115,6 +115,8 @@ pub struct App {
     pub theme: &'static Theme,
     pub pal: Palette,
     pub hl: Highlighter,
+    /// Código do instalador de um servidor, aberto por cima da pergunta.
+    pub lsp_script: Option<crate::lsp_script::Script>,
     pub root: Option<String>,
     pub docs: Vec<Doc>,
     pub active: usize,
@@ -190,7 +192,7 @@ impl App {
         let c2 = ctx.clone();
         let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || c2.request_repaint());
         let mut app = App {
-            ctx, s: settings, keys, theme, pal: Palette::from_theme(theme), hl: Highlighter::new(),
+            ctx, s: settings, keys, theme, pal: Palette::from_theme(theme), hl: Highlighter::new(), lsp_script: None,
             root: None, docs: Vec::new(), active: 0, nav: Vec::new(), status: String::new(), focus: Focus::Other, font_size: 14.0,
             tree_sel: None, expanded: HashSet::new(), tree_cache: HashMap::new(), tree_dirty_at: None,
             watcher: None, watched: HashSet::new(),

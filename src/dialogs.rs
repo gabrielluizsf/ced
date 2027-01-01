@@ -76,6 +76,10 @@ impl App {
                             after = After::Run(Box::new(move |app: &mut App| app.confirm_ok(a)));
                         }
                         if ui.button(tr("Cancel")).clicked() || esc { after = After::Close; }
+                        if let ConfirmAction::InstallLsp(l) = action {
+                            let l = *l;
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| if ui.button(tr("View code")).clicked() { self.show_lsp_script(l); });
+                        }
                     });
                 });
             }

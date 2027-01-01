@@ -114,7 +114,6 @@ impl Highlighter {
     }
 
     /// Faixas de bytes contíguas com a cor de cada trecho, cobrindo todo o texto.
-    #[cfg(test)]
     pub fn colors(&self, text: &str, path: &str, t: &Theme) -> Runs {
         let Some(mut st) = self.colorer(path, t).filter(|_| !text.is_empty()) else { return vec![(0, text.len(), col(t.fg))] };
         let cx = self.context(t);

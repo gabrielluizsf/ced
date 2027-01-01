@@ -8,7 +8,7 @@ mod ext; mod ext_live;
 mod ext_open_file; mod file_icons; mod picker; mod topbar; mod tree_drag; mod update; mod file_drop; mod move_far; mod ext_tabs; mod image_file; mod image_view; mod remote; mod remote_panel; mod remote_screen; mod remote_term; mod remote_text; mod remote_files; mod remote_find; mod remote_settings; mod remote_dialog; mod tasks;
 mod machine; mod ext_ui; mod ext_manager; mod licenses; mod md; mod md_table; mod orb; mod platform; mod search; mod settings;
 mod soft; mod suites; mod svgicons; mod term_cells; mod term_layout; mod terminal; mod theme; mod translate; mod ui;
-mod titlebar; mod window_edges; mod fullscreen; mod theme_list; mod brand; mod tags; mod own; mod motion; mod resume; mod crisp; mod claude_skill; mod search_ui; mod term_pick;
+mod titlebar; mod window_edges; mod fullscreen; mod theme_list; mod brand; mod tags; mod own; mod motion; mod resume; mod crisp; mod claude_skill; mod search_ui; mod term_pick; mod lsp_script; mod ps_colors;
 #[cfg(windows)]
 mod dll_search;
 #[cfg(windows)]
