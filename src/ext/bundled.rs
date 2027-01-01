@@ -32,7 +32,7 @@ pub const MANAGER: &str = "extensions";
 pub fn always_on(id: &str) -> bool { id == MANAGER || id == "icons" }
 
 pub static EXTENSIONS: &[Bundled] = &[
-    Bundled { id: "git", manifest: include_str!("../../extensions/git/extension.json"), code: include_str!("../../extensions/git/index.ts"), icon: include_str!("../../extensions/git/icon.svg"), files: &[] },
+    Bundled { id: "git", manifest: include_str!("../../extensions/git/extension.json"), code: concat!(include_str!("../../extensions/git/diff.ts"), "\n", include_str!("../../extensions/git/index.ts")), icon: include_str!("../../extensions/git/icon.svg"), files: &[] },
     Bundled { id: "docker", manifest: include_str!("../../extensions/docker/extension.json"), code: include_str!("../../extensions/docker/index.ts"), icon: include_str!("../../extensions/docker/icon.svg"), files: &[] },
     Bundled { id: "agents", manifest: include_str!("../../extensions/agents/extension.json"), code: include_str!("../../extensions/agents/index.ts"), icon: include_str!("../../extensions/agents/icon.svg"), files: &[] },
     Bundled { id: "carbon", manifest: include_str!("../../extensions/carbon/extension.json"), code: "", icon: include_str!("../../extensions/carbon/icon.svg"), files: &[] },

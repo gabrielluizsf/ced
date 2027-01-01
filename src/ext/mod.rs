@@ -40,6 +40,9 @@ mod opens;
 #[cfg(test)]
 mod opens_tests;
 mod table;
+mod diff_view;
+#[cfg(test)]
+mod git_diff_tests;
 #[cfg(test)]
 mod table_tests;
 mod task_image;

@@ -30,6 +30,9 @@ interface ItemOpts {
 
 interface Node { t: string; [k: string]: unknown }
 
+/** Uma linha de `ced.diff`. 'chg' = removida à esquerda e acrescentada à direita; 'gap' = aviso em `l` de trecho omitido. */
+interface DiffRow { k: 'ctx' | 'del' | 'add' | 'chg' | 'gap'; a?: number; b?: number; l?: string; r?: string }
+
 interface TabItem { id: string; label?: string; icon?: string; tip?: string; badge?: string }
 
 interface PanelDef {
@@ -176,6 +179,12 @@ interface Ced {
    * `null` aparece como NULL; passar o mouse mostra a célula inteira; clicar copia. `height` padrão: 300.
    */
   table(id: string, opts: { columns: string[]; rows: (string | null)[][]; height?: number | 'fill' }): Node;
+  /**
+   * Antes e depois de um texto, com números de linha (`a` antigo, `b` novo) e só as linhas visíveis desenhadas.
+   * `split`: lado a lado, com `l` à esquerda e `r` à direita; senão, uma coluna só com o texto em `l`.
+   * `headers`: título de cada coluna do lado a lado, preso no alto. `height` padrão: 300.
+   */
+  diff(id: string, opts: { rows: DiffRow[]; split?: boolean; headers?: string[]; height?: number | 'fill' }): Node;
   /** Grafo com zoom e arrasto, no espaço disponível. `action` recebe `{ id }`; `edgeAction`, `{ from, to }`. */
   graph(id: string, opts: { nodes: GraphNode[]; edges?: GraphEdge[]; selected?: string; action?: string; edgeAction?: string }): Node;
   /** Uso e temperatura da CPU e memória livre. O Ced atualiza sozinho; a extensão não recebe os números. */

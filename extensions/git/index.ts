@@ -16,6 +16,7 @@ const S = {
   files: [] as FileEntry[], unmerged: [] as string[], log: [] as Commit[], branches: [] as Branch[], stashes: [] as Stash[],
   asTree: true, closed: new Set<string>(), allBranches: true, head: '', graph: [] as GraphRow[], lanes: 1, mine: new Set<string>(),
   merging: false, selected: '', detail: '', error: '', notRepo: '', noRepoYet: false, pending: '',
+  compare: null as Compare | null, split: true,
 };
 
 const t = ced.i18n.t;
@@ -121,6 +122,8 @@ async function load(): Promise<void> {
     S.repo = true; S.notRepo = '';
     parseStatus(st.stdout);
     ced.ui.setPanelBadge(S.files.length ? String(S.files.length) : '');
+    keepCompare();
+    await loadCompare();
     const which = S.allBranches ? ['--branches', '--remotes', '--tags'] : [];
     const [lg, br, sh, mg, hd] = await Promise.all([
       git('log', '-n', '80', '--format=%H%x1f%h%x1f%an%x1f%cr%x1f%s%x1f%D%x1f%P%x1e', 'HEAD', ...which, '--'),
@@ -178,7 +181,9 @@ function fileItem(f: FileEntry, side: Side, depth?: number): Node {
     acts.push({ icon: 'undo', action: 'discard', payload: { path: f.path, untracked: f.kind === 'untracked' }, tip: t('Discard changes'), kind: 'danger', confirm: t('Discard the changes in «{path}»? This cannot be undone.', { path: f.path }) });
     acts.push({ icon: 'plus', action: 'stage', payload: f.path, tip: t('Stage') });
   }
-  return ced.item({ title: n.name, detail: depth === undefined ? n.dir : '', depth: depth || 0, lead: { kind: 'letter', text: letter, color: letterColor(letter) }, actions: acts, dim: false });
+  return ced.item({ title: n.name, detail: depth === undefined ? n.dir : '', depth: depth || 0, lead: { kind: 'letter', text: letter, color: letterColor(letter) }, actions: acts, dim: false,
+    // uma pasta nova inteira («pasta/») não tem o que comparar, e um conflito se resolve no próprio arquivo
+    action: side !== 'conflict' && !f.path.endsWith('/') ? 'compare' : undefined, payload: { path: f.path, side } });
 }
 
 function folderOf(name: string, path: string): Folder { return { path, name, folders: new Map(), files: [], count: 0 }; }
@@ -323,6 +328,7 @@ function render(): Node {
     if (ced.workspace.root && S.noRepoYet) v.push(ced.ibtn('git-commit', 'init', { label: t('Initialize repository (git init)'), kind: 'primary' }));
     return ced.col(v);
   }
+  if (S.compare) return compareView(S.compare);
   const tabs = ced.tabs([
     { id: 'changes', icon: 'git-commit', tip: t('Changes'), badge: S.files.length ? String(S.files.length) : undefined },
     { id: 'history', icon: 'history', tip: t('History') },
@@ -358,6 +364,9 @@ ced.ui.registerPanel({
     scope: async () => { S.allBranches = !S.allBranches; S.busy = false; await load(); },
     dismiss: () => { S.error = ''; ced.ui.refresh(); },
     init: () => run(t('repository created'), 'init'),
+    compare: openCompare,
+    closeCompare: () => { S.compare = null; ced.ui.refresh(); },
+    compareMode: () => { S.split = !S.split; ced.ui.refresh(); },
     commit,
     undoCommit,
     stage: (p: string) => run(t('file staged'), LITERAL, 'add', '--', p),

@@ -386,6 +386,7 @@ fn render_node(ui: &mut Ui, node: &Value, inputs: &mut HashMap<String, String>, 
             });
         }
         "table" => super::table::show(ui, node, t),
+        "diff" => super::diff_view::show(ui, node, t),
         "code" if node.get("rail").is_some() => {
             let rail = &node["rail"];
             let r = ui.horizontal(|ui| { ui.add_space(super::lanes::width(rail)); code_widget(ui, node, t); }).response.rect;
