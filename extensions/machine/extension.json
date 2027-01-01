@@ -1,0 +1,15 @@
+{
+  "id": "machine",
+  "name": "System monitor",
+  "version": "1.0.0",
+  "author": "Ced",
+  "description": "CPU usage, CPU temperature and free memory in the status bar (Linux).",
+  "main": "index.ts",
+  "icon": "icon.svg",
+  "permissions": {
+    "ui": ["status"]
+  },
+  "modifies": [
+    "Shows CPU usage, CPU temperature and free memory in the status bar"
+  ]
+}

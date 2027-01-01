@@ -110,3 +110,20 @@ fn turned_off_extension_does_not_run_and_the_ones_of_the_editor_always_do() {
     assert!(panels.contains(&format!("{MANAGER}/main")));
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn without_the_agents_the_robot_button_goes_away_and_the_machine_stays() {
+    let d = std::env::temp_dir().join(format!("ced-manager-agents-{}", std::process::id()));
+    let load = |off: &[&str]| {
+        let mut reg = Registry::load(&d.join(format!("{}.json", off.join("-"))));
+        for id in off { reg.set_off(id, true).unwrap(); }
+        let mut h = ExtHost::new();
+        h.load_all(&d.join("none"), &reg);
+        let robot = h.panels().iter().any(|p| p.key == "agents/main");
+        (robot, h.status_items().into_iter().map(|i| i.0).collect::<Vec<_>>())
+    };
+    assert_eq!(load(&[]), (true, vec!["machine".to_string()]));
+    assert_eq!(load(&["agents"]), (false, vec!["machine".to_string()]));
+    assert_eq!(load(&["machine"]), (true, vec![]));
+    std::fs::remove_dir_all(d).unwrap();
+}

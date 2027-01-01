@@ -9,6 +9,12 @@ pub enum TabAct { Show(String), Close(String) }
 /// Uma aba de extensão: chave, título e ícone.
 pub struct ExtTab { key: String, title: String, svg: Option<String> }
 
+/// O painel `front` já mostra o item que a extensão `id` põe na barra? A aba Agents traz os números do computador no topo.
+fn shows_itself(front: &str, id: &str) -> bool {
+    let ext = front.split('/').next().unwrap_or(front);
+    ext == id || (ext == "agents" && id == "machine")
+}
+
 impl App {
     /// O painel de extensão que ocupa a área dos arquivos agora.
     pub fn ext_front(&self) -> Option<String> { self.ext.front.clone().filter(|k| self.ext.host.is_docked(k)) }
@@ -17,7 +23,7 @@ impl App {
     pub fn ext_status_items(&self, ui: &mut egui::Ui) {
         let front = self.ext_front();
         for (id, node) in self.ext.host.status_items() {
-            if front.as_deref().is_some_and(|k| k.split('/').next() == Some(id.as_str())) { continue; }
+            if front.as_deref().is_some_and(|k| shows_itself(k, &id)) { continue; }
             // só mostra: cliques e campos não fazem parte da barra
             crate::ext::render::render(ui, &node, &mut Default::default(), self.theme, &mut Vec::new());
         }
@@ -85,5 +91,16 @@ pub fn strip(ui: &mut egui::Ui, tabs: &[ExtTab], front: Option<&str>, t: &crate:
         svgicons::paint(ui, xr, Icon::X, if over_x { t.c_err() } else { t.c_dim() }, 10.0);
         if resp.middle_clicked() || (resp.clicked() && over_x) { *act = Some(TabAct::Close(tab.key.clone())); }
         else if resp.clicked() { *act = Some(TabAct::Show(tab.key.clone())); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shows_itself;
+
+    #[test]
+    fn the_machine_numbers_are_not_shown_twice() {
+        assert!(shows_itself("agents/main", "machine") && shows_itself("x/main", "x"));
+        assert!(!shows_itself("extensions/main", "machine") && !shows_itself("agents/main", "git"));
     }
 }

@@ -99,9 +99,9 @@ fn shows_the_steps_of_the_project_tasks() {
 }
 
 #[test]
-fn the_machine_stays_in_the_status_bar_and_in_the_tab() {
+fn the_machine_stays_in_the_tab() {
     let mut p = Panel::new();
-    assert_eq!(p.0.status_items(), [("agents".to_string(), json!({"t": "machine"}))]);
+    assert!(p.0.status_items().is_empty(), "a barra de baixo é da extensão machine");
     assert!(p.tree().contains(r#"{"t":"machine"}"#));
     let mut h = ExtHost::new();
     let m = manifest::parse(r#"{"id":"x","name":"X","permissions":{"ui":["panel"]},"modifies":["a"]}"#).unwrap();

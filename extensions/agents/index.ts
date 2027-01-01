@@ -309,9 +309,6 @@ function overview(tasks: AgentTask[], agents: Agent[], links: AgentLink[], names
 
 function clear(): void { A.naming = ''; A.link = null; A.selected = ''; A.open = ''; ced.ui.refresh(); }
 
-// fora do painel, os mesmos números ficam na barra de baixo
-ced.ui.setStatusItem(ced.machine());
-
 ced.ui.registerPanel({
   id: 'main', title: 'Agents', get tooltip() { return t('AI agents: Claude, Codex and OpenCode'); }, icon: 'icon.svg', place: 'tab', refreshMs: 1000,
   render() {
