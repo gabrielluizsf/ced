@@ -8,6 +8,8 @@
 
 A code editor for Linux and Windows, with **LSP**, an **embedded terminal**, a file tree, quick search, Markdown preview, 7 themes (and more from extensions) and **TypeScript extensions**.
 
+**No AI needed.** Ced is a complete editor without any agent installed. To remove the robot button, open **Extensions** and turn **Agents** off.
+
 Press `F11` to toggle full screen.
 
 ## Build and run
@@ -45,7 +47,7 @@ The robot button opens a tab, next to your files, with a live graph of the AI ag
 
 - Each card is an agent; the lines show who created whom and how many messages they exchanged. What is working glows.
 - Click a card to see what it is running now, its commands with their output, and its messages. Click a line to read that conversation.
-- CPU usage, CPU temperature and free memory stay at the top of the tab and, while you are in your files, in the status bar (Linux).
+- CPU usage, CPU temperature and free memory stay at the top of the tab (Linux). While you are in your files they are in the status bar, which is another extension, **System monitor**: you can turn off either one and keep the other.
 - Drag to move, scroll to zoom, close it like any file (`Ctrl+W`, middle click or the ×).
 - **Continue** reopens a closed conversation in a Ced terminal, from where it stopped. Work that is finished leaves the list by itself, so nobody repeats it.
 - Tasks the agents report show up as a timeline, with the estimate of each step (learned per project) and the latest picture, in three tabs: Open, Finished and Rejected.
