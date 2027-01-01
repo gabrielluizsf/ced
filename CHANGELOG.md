@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.0
+
+### New
+
+- **agents:** take a finished agent out of the panel by name
+
 ## v0.5.0
 
 ### New

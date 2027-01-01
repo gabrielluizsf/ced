@@ -1,6 +1,6 @@
 [package]
 name = "ced"
-version = "0.5.0"
+version = "0.6.0"
 authors = ["gabrielluizsf"]
 edition = "2021"
 description = "Ced: editor de código com LSP, terminal e temas"
