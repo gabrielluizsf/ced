@@ -82,6 +82,19 @@ pub fn merge(lists: &[Vec<PathBuf>], root: Option<&str>) -> Vec<PathBuf> {
     out
 }
 
+/// O PATH para os terminais: o do processo, intacto, e no fim as pastas de sempre que existem e faltavam nele.
+/// No Windows não há shell de login que as acrescente: um Rust recém-instalado não seria achado.
+#[cfg(any(windows, test))]
+pub fn terminal_path(env: &std::ffi::OsStr, home: &Path) -> Option<String> {
+    let same = |p: &Path| p.to_string_lossy().trim_end_matches(['/', '\\']).replace('/', "\\").to_lowercase();
+    let have: Vec<String> = std::env::split_paths(env).map(|p| same(&p)).collect();
+    let more: Vec<PathBuf> = usual_dirs(home).into_iter().filter(|d| d.is_absolute() && d.is_dir() && !have.contains(&same(d))).collect();
+    if more.is_empty() { return None; }
+    let more = std::env::join_paths(more).ok()?;
+    let sep = if cfg!(windows) { ';' } else { ':' };
+    Some(format!("{}{sep}{}", env.to_str()?.trim_end_matches(sep), more.to_str()?))
+}
+
 pub fn search_dirs(root: Option<&str>) -> Vec<PathBuf> {
     let env = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     merge(&[env, LOGIN.get().cloned().unwrap_or_default(), usual_dirs(&crate::platform::home_dir())], root)
@@ -106,6 +119,20 @@ pub fn candidates(prog: &str, dirs: &[PathBuf]) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminals_also_find_the_usual_tools() {
+        let home = std::env::temp_dir().join(format!("ced-path-{}", std::process::id()));
+        let cargo = home.join(".cargo/bin");
+        std::fs::create_dir_all(&cargo).unwrap();
+        let before = std::env::join_paths([home.join("sys"), home.join("meu bin")]).unwrap();
+        let path = terminal_path(&before, &home).unwrap();
+        assert!(path.starts_with(before.to_str().unwrap()), "o que já havia continua na frente");
+        assert_eq!(std::env::split_paths(&path).collect::<Vec<_>>(), [home.join("sys"), home.join("meu bin"), cargo], "só o que existe");
+        assert_eq!(terminal_path(path.as_ref(), &home), None, "nada a acrescentar");
+        assert_eq!(terminal_path(&before, Path::new("")), None, "pasta relativa não entra");
+        std::fs::remove_dir_all(&home).unwrap();
+    }
 
     #[test]
     fn login_output_is_untrusted() {

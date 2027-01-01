@@ -186,6 +186,8 @@ impl Pane {
         let mut env = HashMap::new();
         env.insert("TERM".to_string(), "xterm-256color".to_string());
         env.insert("COLORTERM".to_string(), "truecolor".to_string());
+        #[cfg(windows)]
+        if let Some(p) = std::env::var_os("PATH").and_then(|p| crate::toolpath::terminal_path(&p, &crate::platform::home_dir())) { env.insert("PATH".to_string(), p); }
         let shell = crate::platform::terminal_shell().map(|(p, a)| tty::Shell::new(p, a));
         let opts = Options { shell, working_directory: Some(cwd.into()), hold: false, env };
         #[cfg(windows)]
