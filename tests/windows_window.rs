@@ -1,6 +1,7 @@
 //! O `ced.exe` de verdade, numa janela de verdade: o que aparece está no lugar e os botões desenhados funcionam.
 #![cfg(windows)]
 use std::ffi::c_void;
+use std::os::windows::io::AsRawHandle;
 use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
@@ -24,6 +25,7 @@ extern "system" {
     fn GetWindowRect(h: Hwnd, r: *mut Rect) -> i32;
     fn GetWindowLongPtrW(h: Hwnd, i: i32) -> isize;
     fn PostMessageW(h: Hwnd, m: u32, w: usize, l: isize) -> i32;
+    fn SendNotifyMessageW(h: Hwnd, m: u32, w: usize, l: isize) -> i32;
     fn PrintWindow(h: Hwnd, dc: *mut c_void, flags: u32) -> i32;
     fn SetProcessDPIAware() -> i32;
     fn mouse_event(f: u32, x: i32, y: i32, d: u32, e: usize);
@@ -31,6 +33,11 @@ extern "system" {
 }
 #[link(name = "kernel32")]
 extern "system" { fn SetThreadExecutionState(f: u32) -> u32; }
+#[link(name = "ntdll")]
+extern "system" {
+    fn NtSuspendProcess(p: *mut c_void) -> i32;
+    fn NtResumeProcess(p: *mut c_void) -> i32;
+}
 #[link(name = "dwmapi")]
 extern "system" { fn DwmGetWindowAttribute(h: Hwnd, what: u32, v: *mut u32, size: u32) -> i32; }
 #[link(name = "gdi32")]
@@ -119,12 +126,22 @@ impl Ced {
         line != 0 && same(w, &|x| at(x, 0)) && same(w, &|x| at(x, h - 1)) && same(h, &|y| at(0, y)) && same(h, &|y| at(w - 1, y)) && at(w / 2, h / 2) != line
     }
 
-    /// O mouse de verdade não está ali, e o Windows avisa que ele saiu logo depois de cada movimento, menos com o botão apertado.
-    fn mouse(&self, all: &[(u32, usize)], x: i32, y: i32) { for (m, held) in all { unsafe { PostMessageW(self.h, *m, *held, ((y << 16) | (x & 0xFFFF)) as isize) }; } std::thread::sleep(Duration::from_millis(60)); }
-    /// O aviso de que o mouse saiu pode anular o clique: aí se clica de novo.
+    /// O mouse de verdade não está ali, e o Windows avisa que ele saiu logo depois de cada movimento. Mensagens enviadas
+    /// passam na frente desse aviso; com o Ced parado enquanto são enviadas, ele as recebe todas juntas.
+    fn mouse(&self, all: &[(u32, usize)], x: i32, y: i32) {
+        let ced = self.child.as_raw_handle();
+        unsafe {
+            NtSuspendProcess(ced);
+            for (m, held) in all { SendNotifyMessageW(self.h, *m, *held, ((y << 16) | (x & 0xFFFF)) as isize); }
+            NtResumeProcess(ced);
+        }
+        std::thread::sleep(Duration::from_millis(60));
+    }
+    /// O aviso de que o mouse saiu pode anular o clique: aí se clica de novo, noutro ponto do botão, porque um movimento
+    /// para o mesmo lugar é ignorado.
     fn click(&self, what: &str, from_right: i32, mut done: impl FnMut() -> bool) {
-        for _ in 0..4 {
-            self.mouse(&[(0x200, 0), (0x201, 1), (0x202, 0)], self.size().0 - from_right, BAR);
+        for i in 0..6 {
+            self.mouse(&CLICK, self.size().0 - from_right + i, BAR);
             let end = Instant::now() + Duration::from_secs(8);
             while Instant::now() < end { if done() { return; } std::thread::sleep(Duration::from_millis(20)); }
         }
@@ -134,10 +151,9 @@ impl Ced {
 
 impl Drop for Ced { fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); let _ = std::fs::remove_dir_all(&self.home); } }
 
-/// O primeiro aperto só prende o mouse na janela; é o segundo que o Ced vê, já sabendo onde ele está.
-const PRESS: [(u32, usize); 3] = [(0x201, 1), (0x200, 1), (0x201, 1)];
-/// Aperto e soltura juntos, mais rápidos do que o Ced reage. Nos botões de maximizar e minimizar seria um clique duplo.
-const CLICK: [(u32, usize); 5] = [PRESS[0], PRESS[1], PRESS[2], (0x202, 0), (0x202, 0)];
+const PRESS: [(u32, usize); 2] = [(0x200, 0), (0x201, 1)];
+/// Aperto e soltura juntos, mais rápidos do que o Ced reage.
+const CLICK: [(u32, usize); 3] = [PRESS[0], PRESS[1], (0x202, 0)];
 const CLOSE: i32 = 27;
 const MAXIMIZE: i32 = 61;
 const MINIMIZE: i32 = 95;
@@ -182,13 +198,15 @@ fn what_is_drawn_is_in_place_and_the_window_buttons_work() {
             (0..50).any(|_| { ced.mouse(&[(0x200, 1)], w - 2 + 60, h - 2 - 50); ced.size() == (w + 60, h - 50) })
         });
         assert!(pulled, "não redimensionou pelo canto");
-        ced.mouse(&CLICK[3..], w - 2 + 60, h - 2 - 50);
+        ced.mouse(&CLICK[2..], w - 2 + 60, h - 2 - 50);
         until("a imagem acompanhar o tamanho", || ced.framed());
     }
     let end = Instant::now() + Duration::from_secs(40);
+    let mut tries = 0;
     while ced.child.try_wait().unwrap().is_none() {
         assert!(Instant::now() < end, "o botão não funcionou: fechar");
-        ced.mouse(&CLICK, ced.size().0 - CLOSE, BAR);
+        tries += 1;
+        ced.mouse(&CLICK, ced.size().0 - CLOSE + tries % 5, BAR);
         std::thread::sleep(Duration::from_secs(2));
     }
 }

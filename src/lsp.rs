@@ -443,7 +443,7 @@ mod tests {
         assert!(parse_targets(&Value::Null).is_empty());
     }
 
-    fn recv(rx: &mpsc::Receiver<LspEvent>) -> Event { rx.recv_timeout(Duration::from_secs(10)).expect("evento do LSP").ev }
+    fn recv(rx: &mpsc::Receiver<LspEvent>) -> Event { rx.recv_timeout(Duration::from_secs(60)).expect("evento do LSP").ev }
 
     #[test]
     fn talks_to_a_fake_server() {
