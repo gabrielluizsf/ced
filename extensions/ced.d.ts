@@ -154,7 +154,11 @@ interface Ced {
     setInput(id: string, value: string): void;
     open(id: string): void;
   };
-  col(children: Node[], opts?: { gap?: number }): Node;
+  /**
+   * `back`, só no nó de fora da tela: ação que volta à tela anterior. A janela fica sem o X e o Esc chama essa ação;
+   * se ela não sair da tela na hora, o Esc fecha o painel.
+   */
+  col(children: Node[], opts?: { gap?: number; back?: string }): Node;
   row(children: Node[], opts?: { gap?: number; wrap?: boolean }): Node;
   right(children: Node[]): Node;
   text(text: string, style?: 'title' | 'h2' | 'dim' | 'mono' | 'small' | Color, opts?: { strong?: boolean }): Node;
@@ -182,9 +186,9 @@ interface Ced {
   /**
    * Antes e depois de um texto, com números de linha (`a` antigo, `b` novo) e só as linhas visíveis desenhadas.
    * `split`: lado a lado, com `l` à esquerda e `r` à direita; senão, uma coluna só com o texto em `l`.
-   * `headers`: título de cada coluna do lado a lado, preso no alto. `height` padrão: 300.
+   * `height` padrão: 300.
    */
-  diff(id: string, opts: { rows: DiffRow[]; split?: boolean; headers?: string[]; height?: number | 'fill' }): Node;
+  diff(id: string, opts: { rows: DiffRow[]; split?: boolean; height?: number | 'fill' }): Node;
   /** Grafo com zoom e arrasto, no espaço disponível. `action` recebe `{ id }`; `edgeAction`, `{ from, to }`. */
   graph(id: string, opts: { nodes: GraphNode[]; edges?: GraphEdge[]; selected?: string; action?: string; edgeAction?: string }): Node;
   /** Uso e temperatura da CPU e memória livre. O Ced atualiza sozinho; a extensão não recebe os números. */

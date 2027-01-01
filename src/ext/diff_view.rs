@@ -45,13 +45,10 @@ pub fn show(ui: &mut Ui, n: &Value, t: &Theme) {
         let longest = rows.iter().map(|r| s(r, "l").chars().take(MAX_CHARS).count()).max().unwrap_or(0);
         2.0 * NUM + longest as f32 * cw + 2.0 * PAD
     };
-    // um título por coluna (antes e depois), preso no alto
-    let titles = arr(n, "headers");
-    let head = if titles.is_empty() { 0.0 } else { ROW };
     let (del, add) = (mixc(t.bg, t.err, 0.22), mixc(t.bg, "#3fb950", 0.2));
     ui.push_id(("diff", s(n, "id")), |ui| {
         egui::ScrollArea::both().auto_shrink([false, false]).max_height(max_h).show_viewport(ui, |ui, view| {
-            let size = Vec2::new(wanted.max(view.width()), rows.len() as f32 * ROW + head);
+            let size = Vec2::new(wanted.max(view.width()), rows.len() as f32 * ROW);
             let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
             let clip_rect = ui.clip_rect();
             let painter = ui.painter();
@@ -61,9 +58,9 @@ pub fn show(ui: &mut Ui, n: &Value, t: &Theme) {
             };
             let half = size.x / 2.0;
             let mut hidden = None;
-            for r in visible(view.min.y - head, view.height(), rows.len()) {
+            for r in visible(view.min.y, view.height(), rows.len()) {
                 let row = &rows[r];
-                let y = rect.top() + head + r as f32 * ROW;
+                let y = rect.top() + r as f32 * ROW;
                 let span = |x: f32, w: f32| Rect::from_min_size(Pos2::new(rect.left() + x, y), Vec2::new(w, ROW));
                 let kind = s(row, "k");
                 if kind == "gap" {
@@ -89,13 +86,6 @@ pub fn show(ui: &mut Ui, n: &Value, t: &Theme) {
                 }
             }
             if split { painter.vline(rect.left() + half, rect.y_range(), Stroke::new(1.0_f32, with_alpha(t.c_dim(), 0.4))); }
-            if head > 0.0 {
-                let top = rect.top() + view.min.y;
-                painter.rect_filled(Rect::from_min_size(Pos2::new(rect.left(), top), Vec2::new(size.x, head)), 0.0, mixc(t.bg, t.fg, 0.1));
-                for (i, title) in titles.iter().take(2).enumerate() {
-                    write(Rect::from_min_size(Pos2::new(rect.left() + i as f32 * half, top), Vec2::new(half, head)), title.as_str().unwrap_or(""), t.c_accent());
-                }
-            }
             // a linha que não coube aparece inteira sob o mouse
             if let Some(text) = hidden {
                 let full = clip(text, MAX_CHARS).0;
@@ -127,7 +117,7 @@ mod tests {
         assert_eq!(visible(ROW * 5000.0, 200.0, 10), 10..10);
         let rows: Vec<Value> = (0..5000).map(|i| json!({"k": "chg", "a": i, "b": i, "l": "x", "r": "y"})).collect();
         for split in [true, false] {
-            let shapes = draw(&json!({"t": "diff", "id": "d", "rows": rows, "split": split, "height": "fill", "headers": ["Before", "After"]}));
+            let shapes = draw(&json!({"t": "diff", "id": "d", "rows": rows, "split": split, "height": "fill"}));
             assert!(shapes < 300, "{shapes}");
         }
     }

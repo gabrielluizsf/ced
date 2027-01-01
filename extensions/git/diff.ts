@@ -126,7 +126,7 @@ function compareView(c: Compare): Node {
   else {
     if (d.cut) v.push(ced.text(t('Large change: only the beginning is shown.'), 'warn'));
     if (d.noEolOld !== d.noEolNew) v.push(ced.text(d.noEolOld ? t('Before: no newline at end of file.') : t('After: no newline at end of file.'), 'dim'));
-    v.push(ced.diff('compare', { rows: diffRows(d.lines, S.split), split: S.split, headers: S.split ? [t('Before'), t('After')] : undefined, height: 'fill' }));
+    v.push(ced.diff('compare', { rows: diffRows(d.lines, S.split), split: S.split, height: 'fill' }));
   }
-  return ced.col(v, { gap: 6 });
+  return ced.col(v, { gap: 6, back: 'closeCompare' });
 }

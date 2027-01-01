@@ -92,7 +92,7 @@ fn compares_index_with_disk_and_head_with_index() {
     open(&mut g, "a.txt", "staged");
     assert_eq!(rows(&mut g), ["chg um|dois"]);
     let view = nodes(&mut g, "diff").remove(0);
-    assert_eq!((&view["split"], &view["headers"]), (&json!(true), &json!(["Before", "After"])), "lado a lado é o padrão");
+    assert_eq!(view["split"], json!(true), "lado a lado é o padrão");
     g.act("compareMode", Value::Null);
     assert_eq!(rows(&mut g), ["del um|", "add dois|"]);
     g.act("compareMode", Value::Null);

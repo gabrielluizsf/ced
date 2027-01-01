@@ -204,17 +204,34 @@ impl App {
     pub fn ext_window(&mut self, ctx: &egui::Context, key: &str, esc: bool, after: &mut crate::dialogs::After) {
         let title = self.ext.host.panels().into_iter().find(|p| p.key == key).map(|p| p.title).unwrap_or_else(|| key.to_string());
         let confirming = self.ext.confirm.is_some();
+        let back = self.ext_back(key);
         let mut open = true;
         let mut events = Vec::new();
-        egui::Window::new(&title).id(egui::Id::new(("ext-window", key))).order(egui::Order::Foreground).collapsible(false).resizable(true)
-            .default_size([640.0, 680.0]).min_size([420.0, 320.0]).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).open(&mut open).show(ctx, |ui| events = self.ext_draw(ui, key));
+        let window = egui::Window::new(&title).id(egui::Id::new(("ext-window", key))).order(egui::Order::Foreground).collapsible(false).resizable(true)
+            .default_size([640.0, 680.0]).min_size([420.0, 320.0]).anchor(Align2::CENTER_CENTER, [0.0, 0.0]);
+        let window = if back.is_none() { window.open(&mut open) } else { window };
+        window.show(ctx, |ui| events = self.ext_draw(ui, key));
         self.ext_dispatch(key, events);
         self.ext_confirm(ctx, esc);
-        if !confirming && self.ext.confirm.is_none() && (esc || !open) {
+        let mut close = esc || !open;
+        if let (false, None, true, Some(action)) = (confirming, &self.ext.confirm, esc, back) {
+            let inputs = self.ext.inputs.get(key).cloned().unwrap_or_default();
+            self.ext.host.event(key, &action, &Value::Null, &inputs);
+            self.ext_pump();
+            // a extensão que não volta não prende ninguém no painel
+            close = self.ext_back(key).is_some();
+        }
+        if !confirming && self.ext.confirm.is_none() && close {
             self.ext.host.close_panel();
             *after = crate::dialogs::After::Close;
         }
         if self.ext.host.needs_repaint() { ctx.request_repaint_after(Duration::from_millis(250)); }
+    }
+
+    /// A ação que volta à tela anterior, quando a tela atual do painel tem uma.
+    fn ext_back(&mut self, key: &str) -> Option<String> {
+        let inputs = self.ext.inputs.get(key).cloned().unwrap_or_default();
+        self.ext.host.render(key, &inputs)?.get("back")?.as_str().map(str::to_string)
     }
 
     /// Desenha o painel `key` em `ui` e devolve o que o usuário acionou.
@@ -334,3 +351,7 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "ext_back_tests.rs"]
+mod tests;
