@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.0
+
+### New
+
+- **extensions:** keep the system monitor when the Agents extension is off
+
 ## v0.4.0
 
 ### New
