@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.1
+
+### Fixed
+
+- **git:** keep the number of changes up to date with the panel closed, and fit numbers of any size
+
 ## v0.6.0
 
 ### New
