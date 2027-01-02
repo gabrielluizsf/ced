@@ -12,6 +12,9 @@ pub mod cli;
 pub mod graph;
 mod graph_backdrop;
 mod lanes;
+pub mod badge;
+#[cfg(test)]
+mod git_badge_tests;
 pub mod live;
 #[cfg(test)]
 mod live_tests;
@@ -95,6 +98,8 @@ pub struct PanelInfo {
     pub tooltip: String,
     pub icon: String,
     pub refresh_ms: u64,
+    /// De quanto em quanto tempo `onBackground` é chamado com o painel fechado. 0: nunca.
+    pub background_ms: u64,
     /// Abre como aba ao lado dos arquivos, e não como janela.
     pub tab: bool,
     pub badge: String,
@@ -140,6 +145,7 @@ pub struct ExtHost {
     cache: HashMap<String, (String, Rc<Value>)>,
     dirty: bool,
     last_tick: HashMap<String, Instant>,
+    last_background: HashMap<String, Instant>,
     pub langs: Rc<RefCell<Catalog>>,
     /// Idioma com que os painéis foram registrados.
     lang_applied: String,
@@ -185,7 +191,7 @@ fn native_out(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsVa
             if !sh.perms.allows_ui("panel") { return deny(tr("permission denied: the extension did not declare ui:\"panel\"").into()); }
             let id = text("id");
             let info = PanelInfo { key: format!("{}/{}", sh.id, id), ext: sh.id.clone(), id, title: text("title"), tooltip: text("tooltip"),
-                icon: text("icon"), refresh_ms: body.get("refreshMs").and_then(Value::as_u64).unwrap_or(0), tab: text("place") == "tab", badge: String::new() };
+                icon: text("icon"), refresh_ms: body.get("refreshMs").and_then(Value::as_u64).unwrap_or(0), background_ms: match body.get("backgroundMs").and_then(Value::as_u64).unwrap_or(0) { 0 => 0, ms => ms.clamp(2_000, 3_600_000) }, tab: text("place") == "tab", badge: String::new() };
             let mut ps = sh.panels.borrow_mut();
             // no lugar: registrar de novo (troca de idioma) não muda a ordem dos botões
             match ps.iter_mut().find(|p| p.key == info.key) { Some(p) => *p = info, None => ps.push(info) }
@@ -308,7 +314,7 @@ impl Default for ExtHost { fn default() -> Self { Self::new() } }
 
 impl ExtHost {
     pub fn new() -> ExtHost {
-        ExtHost { exts: Vec::new(), root: None, open: None, docked: Vec::new(), agents: Arc::default(), agents_seen: 0, cache: HashMap::new(), dirty: true, last_tick: HashMap::new(),
+        ExtHost { exts: Vec::new(), root: None, open: None, docked: Vec::new(), agents: Arc::default(), agents_seen: 0, cache: HashMap::new(), dirty: true, last_tick: HashMap::new(), last_background: HashMap::new(),
             langs: Rc::default(), lang_applied: languages::BASE_ID.to_string(), translator: RefCell::new(Translator::new(translations_dir())), dev: None }
     }
 
@@ -489,6 +495,7 @@ impl ExtHost {
     /// Chamada a cada quadro: dispara `onTick` do painel aberto conforme o `refreshMs` dele.
     pub fn tick(&mut self) {
         let shown = self.shown();
+        self.tick_hidden(&shown, false);
         if shown.is_empty() { return; }
         let v = self.agents.version();
         if v != self.agents_seen { self.agents_seen = v; self.dirty = true; }
@@ -499,12 +506,38 @@ impl ExtHost {
         }
     }
 
+    /// Os painéis fechados que mantêm algo à vista (o número do botão): chama `onBackground` de quem chegou a hora, ou de todos.
+    fn tick_hidden(&mut self, shown: &[String], all: bool) {
+        for p in self.panels().into_iter().filter(|p| p.background_ms > 0 && !shown.contains(&p.key)) {
+            if !all && self.last_background.get(&p.key).is_some_and(|t| t.elapsed() < Duration::from_millis(p.background_ms)) { continue; }
+            self.last_background.insert(p.key.clone(), Instant::now());
+            self.call(&p.key, format!("__ced_background({})", q(&p.id)));
+        }
+    }
+
+    /// Em quanto tempo o app precisa acordar, mesmo parado, para `onBackground`.
+    pub fn background_due(&self) -> Option<Duration> {
+        let shown = self.shown();
+        self.panels().iter().filter(|p| p.background_ms > 0 && !shown.contains(&p.key))
+            .map(|p| Duration::from_millis(p.background_ms).saturating_sub(self.last_background.get(&p.key).map_or(Duration::ZERO, |t| t.elapsed()))).min()
+    }
+
+    /// Põe um número no botão de uma extensão.
+    #[cfg(test)]
+    pub fn show_badge(&mut self, ext: &str, text: &str) { *shared(self.ctx_of(ext).unwrap()).panel_badge.borrow_mut() = text.to_string(); }
+
+    /// Faz de conta que passou este tempo desde a última conta de cada painel fechado.
+    #[cfg(test)]
+    pub fn pass(&mut self, time: Duration) { for t in self.last_background.values_mut() { *t = t.checked_sub(time).unwrap_or(*t); } }
+
     #[cfg(test)]
     pub fn tick_now(&mut self, key: &str) { self.call(key, format!("__ced_tick({})", q(Self::split(key).1))); }
 
     /// Mudou algo em disco no projeto: avisa o painel aberto (atualização automática).
     pub fn fs_changed(&mut self) {
-        for k in self.shown() {
+        let shown = self.shown();
+        self.tick_hidden(&shown, true);
+        for k in shown {
             let (_, id) = Self::split(&k);
             let id = id.to_string();
             self.call(&k, format!("__ced_fs({})", q(&id)));

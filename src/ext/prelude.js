@@ -63,7 +63,7 @@
   };
 
   function announce(def) {
-    out('panel', { id: def.id, title: def.title || def.id, tooltip: def.tooltip || def.title || def.id, icon: def.icon || '', refreshMs: def.refreshMs || 0, place: def.place || 'popup' });
+    out('panel', { id: def.id, title: def.title || def.id, tooltip: def.tooltip || def.title || def.id, icon: def.icon || '', refreshMs: def.refreshMs || 0, backgroundMs: def.onBackground ? Math.max(2000, def.backgroundMs || 3000) : 0, place: def.place || 'popup' });
   }
 
   function ask(op, id, seq, name) {
@@ -140,6 +140,7 @@
   g.__ced_file = function (id, path) { var p = panels[id]; if (p && p.onFile) guard(function () { return p.onFile(path); }); };
   g.__ced_close = function (id) { var p = panels[id]; if (p && p.onClose) guard(function () { return p.onClose(); }); };
   g.__ced_tick = function (id) { var p = panels[id]; if (p && p.onTick) guard(function () { return p.onTick(); }); };
+  g.__ced_background = function (id) { var p = panels[id]; if (p && p.onBackground) guard(function () { return p.onBackground(); }); };
   g.__ced_fs = function (id) { var p = panels[id]; if (p) { var f = p.onFsChange || p.onTick; if (f) guard(function () { return f.call(p); }); } };
   g.__ced_event = function (id, action, payloadJson, inputsJson) {
     var p = panels[id];

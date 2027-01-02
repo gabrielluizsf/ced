@@ -69,6 +69,7 @@ Files next to this one:
 - The world is reached through `ced.exec(program, args)`: no shell, so no pipes, `&&` or `$VAR`; 120 s and 2 MB of output at most. For files or the network, run a program the user already has (`git`, `gh`, `curl`).
 - Never build a program name or an option from text that came from outside. Put `--` before file names and other values when the program supports it.
 - To repeat something, set `refreshMs` and `onTick` in the panel; they run only while it is open. 3000 ms or more when it runs programs.
+- To keep the number on the button right while the panel is closed, set `onBackground` (and `backgroundMs`, 3000 by default): call `ced.ui.setPanelBadge(text)` there and nothing heavy. Ced shortens numbers: 1842 is shown as 1.8k.
 - State lives in the module's variables and is lost when Ced closes.
 
 ## Making a good panel

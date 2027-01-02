@@ -43,6 +43,8 @@ interface PanelDef {
   icon?: string;
   /** Se > 0, `onTick` é chamado nesse intervalo enquanto o painel estiver aberto (atualização automática). */
   refreshMs?: number;
+  /** Intervalo de `onBackground`, em ms (mínimo 2000; padrão 3000). */
+  backgroundMs?: number;
   /** 'popup' (padrão): janela centralizada. 'tab': aba ao lado dos arquivos abertos. */
   place?: 'popup' | 'tab';
   render(): Node;
@@ -56,6 +58,8 @@ interface PanelDef {
    */
   onFile?(path: string): unknown;
   onTick?(): unknown;
+  /** Com o painel fechado: a cada `backgroundMs` e quando algo muda nos arquivos. Só para manter o número do botão (`setPanelBadge`); faça o mínimo. */
+  onBackground?(): unknown;
   /** Algo mudou nos arquivos do projeto. Padrão: chama `onTick`. */
   onFsChange?(): unknown;
 }

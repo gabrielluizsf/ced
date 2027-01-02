@@ -1,6 +1,7 @@
 //! Desenha a árvore de interface (JSON) que uma extensão devolve. A extensão descreve; o Ced pinta
 //! com as cores do tema ativo, então toda extensão acompanha o tema do usuário.
 
+use super::badge;
 use crate::theme::{col, mixc, with_alpha, Theme};
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke, Ui, Vec2};
 use serde_json::Value;
@@ -226,20 +227,26 @@ fn tabs_widget(ui: &mut Ui, n: &Value, t: &Theme, out: &mut Vec<UiEvent>) {
             let sel = id == active;
             let has_icon = !s(it, "icon").is_empty();
             let label = s(it, "label");
-            let w = if has_icon { 36.0 } else { ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(13.0), Color32::WHITE).size().x + 16.0 };
-            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 28.0), Sense::click());
-            let tip = if s(it, "tip").is_empty() { label.to_string() } else { s(it, "tip").to_string() };
+            let first = if has_icon { 36.0 } else { ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(13.0), Color32::WHITE).size().x + 16.0 };
+            let number = s(it, "badge");
+            let count = (!number.is_empty()).then(|| {
+                let g = ui.painter().layout_no_wrap(badge::short(number), FontId::proportional(9.5), if sel { t.c_bg() } else { t.c_fg() });
+                let wide = badge::wide(g.size().x);
+                (g, wide, badge::in_tab(first, has_icon, wide))
+            });
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(count.as_ref().map_or(first, |c| c.2.1), 28.0), Sense::click());
+            let middle = egui::Pos2::new(rect.left() + first / 2.0, rect.center().y);
+            let mut tip = if s(it, "tip").is_empty() { label.to_string() } else { s(it, "tip").to_string() };
+            if badge::short(number) != number { tip = format!("{tip} ({number})"); }
             let resp = if tip.is_empty() { resp } else { resp.on_hover_text(tip) };
             if resp.hovered() && !sel { ui.painter().rect_filled(rect, 4.0, t.c_hover()); }
             let tint = if sel { t.c_accent() } else if resp.hovered() { t.c_fg() } else { t.c_dim() };
-            if has_icon { paint_icon(ui, rect.center(), s(it, "icon"), tint, 16.0); }
-            else { ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.0), tint); }
-            let badge = s(it, "badge");
-            if !badge.is_empty() {
-                let bw = 8.0 + 6.0 * badge.chars().count() as f32;
-                let br = egui::Rect::from_min_size(egui::Pos2::new(rect.right() - bw - 1.0, rect.top() + 1.0), Vec2::new(bw, 13.0));
+            if has_icon { paint_icon(ui, middle, s(it, "icon"), tint, 16.0); }
+            else { ui.painter().text(middle, Align2::CENTER_CENTER, label, FontId::proportional(13.0), tint); }
+            if let Some((text, wide, (start, _))) = count {
+                let br = egui::Rect::from_min_size(rect.left_top() + Vec2::new(start, 1.0), Vec2::new(wide, badge::HIGH));
                 ui.painter().rect_filled(br, 7.0, if sel { t.c_accent() } else { mixc(t.bg, t.fg, 0.25) });
-                ui.painter().text(br.center(), Align2::CENTER_CENTER, badge, FontId::proportional(9.5), if sel { t.c_bg() } else { t.c_fg() });
+                ui.painter().galley(br.center() - text.size() / 2.0, text, t.c_fg());
             }
             if sel { ui.painter().hline(rect.x_range(), rect.bottom() - 1.0, Stroke::new(2.0_f32, t.c_accent())); }
             if resp.clicked() && !sel { out.push(UiEvent { action: s(n, "action").to_string(), payload: serde_json::json!({ "tab": id }), confirm: None }); }

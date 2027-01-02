@@ -51,6 +51,9 @@ impl Driver {
         self.host.event(&k, action, &payload, &inputs);
         self.pump();
     }
+    /// Um quadro do app depois deste tempo, com o painel como estiver.
+    pub(super) fn wait(&mut self, time: Duration) { self.host.pass(time); self.host.tick(); self.pump(); }
+    pub(super) fn ran(&self) -> &[String] { &self.execs }
     pub(super) fn tick(&mut self) { let k = self.key.clone(); self.host.fs_changed(); let _ = k; self.pump(); }
     pub(super) fn text(&mut self) -> String {
         let k = self.key.clone();

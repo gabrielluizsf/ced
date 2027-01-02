@@ -25,26 +25,35 @@ const LITERAL = '--literal-pathspecs';
 
 async function git(...args: string[]): Promise<ExecResult> { return ced.exec('git', args); }
 
-function parseStatus(out: string): void {
-  S.files = []; S.branch = ''; S.upstream = ''; S.ahead = 0; S.behind = 0; S.detached = false;
+/// As mudanças de uma saída de `git status --porcelain=v2 -z`.
+function changed(out: string): FileEntry[] {
+  const files: FileEntry[] = [];
   const lines = out.split('\0');
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (line.startsWith('1 ')) { const p = line.split(' '); files.push({ x: p[1][0], y: p[1][1], path: p.slice(8).join(' '), kind: 'ordinary' }); }
+    else if (line.startsWith('2 ')) {
+      const p = line.split(' ');
+      // no formato -z o nome antigo vem no registro seguinte
+      files.push({ x: p[1][0], y: p[1][1], path: p.slice(9).join(' '), orig: lines[++i], kind: 'ordinary' });
+    }
+    else if (line.startsWith('u ')) { const p = line.split(' '); files.push({ x: 'U', y: 'U', path: p.slice(10).join(' '), kind: 'unmerged' }); }
+    else if (line.startsWith('? ')) files.push({ x: '?', y: '?', path: line.slice(2), kind: 'untracked' });
+  }
+  return files;
+}
+
+function parseStatus(out: string): void {
+  S.branch = ''; S.upstream = ''; S.ahead = 0; S.behind = 0; S.detached = false;
+  for (const line of out.split('\0')) {
     if (line.startsWith('# branch.head ')) { S.branch = line.slice(14); S.detached = S.branch === '(detached)'; }
     else if (line.startsWith('# branch.upstream ')) S.upstream = line.slice(18);
     else if (line.startsWith('# branch.ab ')) {
       const m = /\+(\d+) -(\d+)/.exec(line);
       if (m) { S.ahead = Number(m[1]); S.behind = Number(m[2]); }
     }
-    else if (line.startsWith('1 ')) { const p = line.split(' '); S.files.push({ x: p[1][0], y: p[1][1], path: p.slice(8).join(' '), kind: 'ordinary' }); }
-    else if (line.startsWith('2 ')) {
-      const p = line.split(' ');
-      // no formato -z o nome antigo vem no registro seguinte
-      S.files.push({ x: p[1][0], y: p[1][1], path: p.slice(9).join(' '), orig: lines[++i], kind: 'ordinary' });
-    }
-    else if (line.startsWith('u ')) { const p = line.split(' '); S.files.push({ x: 'U', y: 'U', path: p.slice(10).join(' '), kind: 'unmerged' }); }
-    else if (line.startsWith('? ')) S.files.push({ x: '?', y: '?', path: line.slice(2), kind: 'untracked' });
   }
+  S.files = changed(out);
   S.unmerged = S.files.filter(f => f.kind === 'unmerged').map(f => f.path);
 }
 
@@ -109,6 +118,21 @@ function reachable(log: Commit[], head: string): Set<string> {
     todo.push(...next);
   }
   return found;
+}
+
+let counting = false;
+/// Só o número do botão, com o painel fechado. Sem travas: não atrapalha um commit feito por fora ao mesmo tempo.
+async function count(): Promise<void> {
+  if (S.busy || counting) return;
+  counting = true;
+  try {
+    if (!ced.workspace.root) { ced.ui.setPanelBadge(''); return; }
+    const st = await git('--no-optional-locks', 'status', '--porcelain=v2', '-z');
+    if (S.busy) return;
+    if (!st.ok) { ced.ui.setPanelBadge(''); return; }
+    const n = changed(st.stdout).length;
+    ced.ui.setPanelBadge(n ? String(n) : '');
+  } finally { counting = false; }
 }
 
 async function load(): Promise<void> {
@@ -356,7 +380,7 @@ async function undoCommit(): Promise<void> {
 ced.ui.registerPanel({
   id: 'main', title: 'Git', get tooltip() { return t('Git — commits, branches and history'); }, icon: 'icon.svg', refreshMs: 2500,
   render,
-  onOpen: load, onTick: load, onFsChange: load,
+  onOpen: load, onTick: load, onFsChange: load, onBackground: count,
   actions: {
     tab: (p: { tab: string }) => { S.tab = p.tab as typeof S.tab; ced.ui.refresh(); },
     layout: () => { S.asTree = !S.asTree; ced.ui.refresh(); },

@@ -6,7 +6,7 @@ use crate::ext::manifest::Risk;
 use crate::ext::registry::{self, Registry};
 use crate::ext::render::{self, UiEvent};
 use crate::ext::translator::both;
-use crate::ext::{ExtHost, Out};
+use crate::ext::{badge, ExtHost, Out};
 use crate::i18n::{tr, tr_args};
 use crate::theme::mixc;
 use eframe::egui::{self, Align2, Color32, Key, Rect, RichText, Sense, Vec2};
@@ -186,16 +186,25 @@ impl App {
         let p = self.ext.host.panels().into_iter().find(|p| p.key == key)?;
         if self.root.is_none() && self.ext_needs_folder(&p.key) { return None; }
         let svg = self.ext.host.asset(&p.ext, &p.icon)?;
-        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::click());
-        let resp = resp.on_hover_text(&p.tooltip).on_hover_cursor(egui::CursorIcon::PointingHand);
+        // o botão cresce com a pílula, para ela não cobrir o desenho nem o vizinho
+        let count = (!p.badge.is_empty()).then(|| {
+            let g = ui.painter().layout_no_wrap(badge::short(&p.badge), egui::FontId::proportional(9.0), t.c_bg());
+            (badge::wide(g.size().x), g)
+        });
+        let more = count.as_ref().map_or(0.0, |(w, _)| w - badge::HIGH);
+        let (all, resp) = ui.allocate_exact_size(Vec2::new(30.0 + more, 30.0), Sense::click());
+        let rect = Rect::from_min_size(all.min, Vec2::splat(30.0));
+        // o número inteiro, quando o botão mostra um resumo dele
+        let tip = if badge::short(&p.badge) == p.badge { p.tooltip.clone() } else { format!("{} ({})", p.tooltip, p.badge) };
+        let resp = resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
         let open = self.ext.host.open_key() == Some(p.key.as_str()) || self.ext.host.is_docked(&p.key);
-        if open { ui.painter().rect_filled(rect, 5.0, t.c_select()); } else if resp.hovered() { ui.painter().rect_filled(rect, 5.0, t.c_hover()); }
+        if open { ui.painter().rect_filled(all, 5.0, t.c_select()); } else if resp.hovered() { ui.painter().rect_filled(all, 5.0, t.c_hover()); }
         let tint = if open || resp.hovered() { t.c_fg() } else { t.c_dim() };
         crate::crisp::icon(ui, &format!("ext-btn-{}", p.key.replace('/', "-")), svg.into_bytes(), tint, rect.center(), 16.0);
-        if !p.badge.is_empty() {
-            let badge = Rect::from_center_size(rect.right_top() + Vec2::new(-1.0, 7.0), Vec2::splat(12.0));
-            ui.painter().circle_filled(badge.center(), 6.0, t.c_accent());
-            ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, &p.badge, egui::FontId::proportional(9.0), t.c_bg());
+        if let Some((w, text)) = count {
+            let pill = Rect::from_min_size(all.right_top() + Vec2::new(5.0 - w, 0.5), Vec2::new(w, badge::HIGH));
+            ui.painter().rect_filled(pill, badge::HIGH / 2.0, t.c_accent());
+            ui.painter().galley(pill.center() - text.size() / 2.0, text, t.c_bg());
         }
         Some(resp)
     }

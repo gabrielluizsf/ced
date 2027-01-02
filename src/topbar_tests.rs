@@ -164,3 +164,24 @@ fn hidden_icons_leave_no_hole() {
     assert_eq!(b - a, r.at("open_folder").x - r.at("open_file").x);
     let _ = std::fs::remove_dir_all(&r.dir);
 }
+
+/// Com 1800 mudanças no Git o botão fica mais largo, e os vizinhos abrem espaço: nada fica por cima de nada.
+#[test]
+fn a_long_number_widens_its_button_and_covers_nobody() {
+    let mut r = Rig::new("numero");
+    r.app.load_extensions();
+    r.app.root = Some(r.dir.to_string_lossy().into_owned());
+    let mut gaps = Vec::new();
+    for n in ["", "7", "542", "1800", "23456"] {
+        r.app.ext.host.show_badge("git", n);
+        for _ in 0..3 { r.frame(vec![]); }
+        let mut xs: Vec<f32> = r.app.bar.places.iter().map(|p| p.1).collect();
+        xs.sort_by(f32::total_cmp);
+        let i = xs.iter().position(|x| *x == r.at("git/main").x).unwrap();
+        gaps.push(xs[i + 1] - xs[i - 1]);
+    }
+    assert_eq!(gaps[0], gaps[1], "um algarismo não muda a barra");
+    assert!(gaps[2] > gaps[1] && gaps[3] > gaps[2], "{gaps:?}");
+    assert!(gaps.iter().all(|g| *g < gaps[0] + 20.0), "nunca cresce demais: {gaps:?}");
+    let _ = std::fs::remove_dir_all(&r.dir);
+}

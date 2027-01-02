@@ -79,6 +79,7 @@ impl eframe::App for App {
 
         if self.root.is_none() && self.modal.is_none() { crate::motion::animate(ctx); }
         else if self.needs_repaint_soon() { ctx.request_repaint_after(Duration::from_millis(60)); }
+        if let Some(d) = self.ext.host.background_due() { ctx.request_repaint_after(d); }
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) { window_edges::take_resize_press(ctx, raw); }
